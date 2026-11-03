@@ -1,4 +1,5 @@
 import Link from "next/link";
+import FooterLegal from "@/components/legal/FooterLegal";
 
 export type LegalSectionBody = string | { list: string[] };
 export type LegalSection = { heading: string; body: LegalSectionBody[] };
@@ -46,6 +47,7 @@ export default function LegalPage({ title, lastUpdated, intro, sections }: Legal
             ← Ana Sayfaya Dön
           </Link>
         </div>
+        <FooterLegal color="#6b7280" borderColor="#eee" />
       </div>
     </div>
   );

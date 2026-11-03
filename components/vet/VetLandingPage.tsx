@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
+import FooterLegal from "@/components/legal/FooterLegal";
 
 const DEEP   = "#0C4A6E";
 const BLUE   = "#0EA5E9";
@@ -746,15 +747,11 @@ function Footer() {
             </Link>
           </div>
         </div>
+        <FooterLegal />
         <div style={{ borderTop: "1px solid rgba(255,255,255,0.08)", paddingTop: 20, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <p style={{ fontSize: 12, color: "rgba(255,255,255,0.3)", margin: 0 }}>
             © {new Date().getFullYear()} MarsSOFT. Tüm hakları saklıdır.
           </p>
-          <div style={{ display: "flex", gap: 16 }}>
-            {["Gizlilik", "Kullanım Koşulları"].map((l) => (
-              <a key={l} href="#" style={{ fontSize: 12, color: "rgba(255,255,255,0.3)", textDecoration: "none" }}>{l}</a>
-            ))}
-          </div>
         </div>
       </div>
     </footer>

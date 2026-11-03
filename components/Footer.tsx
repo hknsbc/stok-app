@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Heart } from "lucide-react";
 import { useLang } from "@/lib/LangContext";
 import { useMode } from "@/lib/ModeContext";
+import FooterLegal from "@/components/legal/FooterLegal";
 
 export default function Footer() {
   const { t, lang } = useLang();
@@ -61,6 +62,21 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
+                <Link href="/hakkimizda" className="text-sidebar-accent-foreground/70 hover:text-sidebar-primary transition-colors">
+                  {lang === "tr" ? "Hakkımızda" : "About Us"}
+                </Link>
+              </li>
+              <li>
+                <Link href="/teslimat-ve-iade" className="text-sidebar-accent-foreground/70 hover:text-sidebar-primary transition-colors">
+                  {lang === "tr" ? "Teslimat ve İade Şartları" : "Delivery & Refund"}
+                </Link>
+              </li>
+              <li>
+                <Link href="/mesafeli-satis-sozlesmesi" className="text-sidebar-accent-foreground/70 hover:text-sidebar-primary transition-colors">
+                  {lang === "tr" ? "Mesafeli Satış Sözleşmesi" : "Distance Sales Agreement"}
+                </Link>
+              </li>
+              <li>
                 <Link href="/aydinlatma-metni" className="text-sidebar-accent-foreground/70 hover:text-sidebar-primary transition-colors">
                   {lang === "tr" ? "KVKK Aydınlatma Metni" : "KVKK Disclosure"}
                 </Link>
@@ -69,6 +85,7 @@ export default function Footer() {
           </div>
         </div>
 
+        <FooterLegal color="var(--color-sidebar-text)" borderColor="transparent" />
         <div className="border-t border-sidebar-border my-6" />
 
         <div className="flex flex-col md:flex-row items-center justify-between">
