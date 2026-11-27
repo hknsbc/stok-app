@@ -172,7 +172,7 @@ export const translations = {
     temelPlanName: "Temel Plan",
     proPlanName: "Profesyonel Plan",
     kurumPlanName: "Kurumsal Plan",
-    temelFeatures: ["1 Kullanıcı", "500 Ürün", "Stok Takibi", "Temel Raporlar", "Barkod Desteği", "E-posta Destek"],
+    temelFeatures: ["1 Kullanıcı", "100 Ürün", "Stok Takibi", "Temel Raporlar", "Barkod Desteği", "E-posta Destek"],
     proFeatures: ["5 Kullanıcı", "Sınırsız Ürün", "Stok Takibi", "Gelişmiş Raporlar", "Cari Yönetimi", "Barkod Desteği", "Öncelikli Destek"],
     kurumFeatures: ["Sınırsız Kullanıcı", "Sınırsız Ürün", "Tam Raporlama", "Cari Yönetimi", "Barkod Desteği", "API Erişimi", "7/24 Destek", "Özel Entegrasyon"],
 
@@ -435,7 +435,7 @@ export const translations = {
     temelPlanName: "Basic Plan",
     proPlanName: "Professional Plan",
     kurumPlanName: "Enterprise Plan",
-    temelFeatures: ["1 User", "500 Products", "Stock Tracking", "Basic Reports", "Barcode Support", "Email Support"],
+    temelFeatures: ["1 User", "100 Products", "Stock Tracking", "Basic Reports", "Barcode Support", "Email Support"],
     proFeatures: ["5 Users", "Unlimited Products", "Stock Tracking", "Advanced Reports", "Customer Management", "Barcode Support", "Priority Support"],
     kurumFeatures: ["Unlimited Users", "Unlimited Products", "Full Reporting", "Customer Management", "Barcode Support", "API Access", "24/7 Support", "Custom Integration"],
 

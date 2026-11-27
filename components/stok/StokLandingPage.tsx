@@ -384,7 +384,7 @@ function Pricing() {
       popular: true,
       cta: "Başla",
       ctaHref: "/login",
-      features: ["500 adet ürüne kadar stok takibi", "Barkod okuyucu desteği", "Alış & satış yönetimi", "Cari hesap takibi", "Temel raporlar", "Mobil uyumlu panel", "1 kullanıcı", "Aylık servis pakete dahil"],
+      features: ["100 adet ürüne kadar stok takibi", "Barkod okuyucu desteği", "Alış & satış yönetimi", "Cari hesap takibi", "Temel raporlar", "Mobil uyumlu panel", "1 kullanıcı", "Aylık servis pakete dahil"],
     },
     {
       name: "Enterprise",

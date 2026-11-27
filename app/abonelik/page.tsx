@@ -133,7 +133,7 @@ const PLANS: Record<AppMode, Plan[]> = {
       contactUs: false,
       popular: true,
       features: [
-        "500 adet ürüne kadar stok takibi",
+        "100 adet ürüne kadar stok takibi",
         "Barkod okuyucu desteği",
         "Alış & satış yönetimi",
         "Cari hesap takibi",
