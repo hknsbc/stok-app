@@ -4,12 +4,15 @@ import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
 import DashboardLayout from "@/components/DashboardLayout";
 import { useLang } from "@/lib/LangContext";
+import { useMode } from "@/lib/ModeContext";
+import { stokProductLimit } from "@/lib/plan-limits";
 
 type Warehouse = { id: string; name: string; is_default: boolean };
 
 export default function UrunEkle() {
   const router = useRouter();
   const { t } = useLang();
+  const { mode } = useMode();
   const [name, setName] = useState("");
   const [barcode, setBarcode] = useState("");
   const [stock, setStock] = useState("");
@@ -56,8 +59,20 @@ export default function UrunEkle() {
     if (!user) { alert(t.loginRequired); return; }
 
     const { data: profile } = await supabase
-      .from("profiles").select("tenant_id").eq("id", user.id).single();
+      .from("profiles").select("tenant_id, plan").eq("id", user.id).single();
     if (!profile?.tenant_id) { alert(t.tenantNotFound); return; }
+
+    if (mode === "stok") {
+      const limit = stokProductLimit(profile.plan);
+      if (limit !== null) {
+        const { count } = await supabase.from("products")
+          .select("id", { count: "exact", head: true }).eq("tenant_id", profile.tenant_id);
+        if ((count ?? 0) >= limit) {
+          alert(`Pro planda en fazla ${limit} ürün eklenebilir. Daha fazlası için Enterprise plana geçin.`);
+          return;
+        }
+      }
+    }
 
     if (!warehouseId) { alert("Lütfen bir depo seçin."); return; }
 
