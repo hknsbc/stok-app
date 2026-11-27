@@ -6,7 +6,7 @@ import { useLang } from "@/lib/LangContext";
 import { useMode } from "@/lib/ModeContext";
 import type { AppMode } from "@/lib/getMode";
 
-const TEKLIF_MAIL = "mailto:pazarlama@marssoft.com.tr?subject=Fiyat%20Teklifi%20Talebi";
+const TEKLIF_MAIL = "mailto:pazarlama@stokpanel.net?subject=Fiyat%20Teklifi%20Talebi";
 
 type Plan = {
   key: string;
@@ -476,7 +476,7 @@ export default function Abonelik() {
             ))}
           </div>
           <p style={{ textAlign: "center", marginTop: 12, fontSize: 12, color: "#888" }}>
-            Tüm planlar için destek: <a href="mailto:pazarlama@marssoft.com.tr" style={{ color: "#6366f1", textDecoration: "none" }}>pazarlama@marssoft.com.tr</a>
+            Tüm planlar için destek: <a href="mailto:pazarlama@stokpanel.net" style={{ color: "#6366f1", textDecoration: "none" }}>pazarlama@stokpanel.net</a>
           </p>
         </div>
       </div>

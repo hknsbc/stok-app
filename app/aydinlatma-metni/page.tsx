@@ -18,7 +18,7 @@ export default function AydinlatmaMetniPage() {
                 "Mersis No: 3476249195000011",
                 "Ticaret Sicil No: 18968-5",
                 "Adres: Küçükbakkalköy Mah. Selvili Sk. No: 4 İç Kapı No: 20 Ataşehir/İstanbul",
-                "E-posta: pazarlama@marssoft.com.tr",
+                "E-posta: pazarlama@stokpanel.net",
               ],
             },
           ],
@@ -74,7 +74,7 @@ export default function AydinlatmaMetniPage() {
         {
           heading: "Başvuru Yöntemi",
           body: [
-            "Yukarıda sayılan haklarınıza ilişkin taleplerinizi, kimliğinizi tevsik edici belgelerle birlikte pazarlama@marssoft.com.tr e-posta adresine veya veri sorumlusunun yukarıda belirtilen adresine yazılı olarak iletebilirsiniz. Talebiniz, niteliğine göre en kısa sürede ve en geç 30 gün içinde ücretsiz olarak sonuçlandırılır.",
+            "Yukarıda sayılan haklarınıza ilişkin taleplerinizi, kimliğinizi tevsik edici belgelerle birlikte pazarlama@stokpanel.net e-posta adresine veya veri sorumlusunun yukarıda belirtilen adresine yazılı olarak iletebilirsiniz. Talebiniz, niteliğine göre en kısa sürede ve en geç 30 gün içinde ücretsiz olarak sonuçlandırılır.",
           ],
         },
       ]}

@@ -478,7 +478,7 @@ function Pricing() {
       color: "#10B981",
       popular: true,
       cta: "Fiyat Al",
-      ctaLink: "mailto:pazarlama@marssoft.com.tr?subject=İş Planı Fiyat Talebi",
+      ctaLink: "mailto:pazarlama@stokpanel.net?subject=İş Planı Fiyat Talebi",
       features: [
         "Profesyonel plan dahil",
         "Çoklu şube yönetimi",
@@ -712,7 +712,7 @@ function FAQ() {
     },
     {
       q: "Hangi ödeme yöntemlerini kabul ediyorsunuz?",
-      a: "Kredi kartı, banka havalesi ve EFT ile ödeme yapabilirsiniz. Yıllık planlarda fatura kesilir. Ödeme ve faturalama için pazarlama@marssoft.com.tr adresinden bize ulaşabilirsiniz.",
+      a: "Kredi kartı, banka havalesi ve EFT ile ödeme yapabilirsiniz. Yıllık planlarda fatura kesilir. Ödeme ve faturalama için pazarlama@stokpanel.net adresinden bize ulaşabilirsiniz.",
     },
     {
       q: "Mevcut stok verilerimi sisteme nasıl aktarabilirim?",
@@ -841,8 +841,8 @@ function Footer() {
           </div>
           <div>
             <h4 style={{ fontSize: 13, fontWeight: 700, color: "rgba(255,255,255,0.5)", letterSpacing: "0.5px", marginBottom: 16 }}>İLETİŞİM</h4>
-            <a href="mailto:pazarlama@marssoft.com.tr" style={{ display: "block", fontSize: 14, color: "rgba(255,255,255,0.6)", textDecoration: "none", marginBottom: 8 }}>
-              pazarlama@marssoft.com.tr
+            <a href="mailto:pazarlama@stokpanel.net" style={{ display: "block", fontSize: 14, color: "rgba(255,255,255,0.6)", textDecoration: "none", marginBottom: 8 }}>
+              pazarlama@stokpanel.net
             </a>
             <Link href="/login" style={{ display: "inline-block", marginTop: 12, padding: "8px 18px", background: ORANGE, color: WHITE, borderRadius: 8, fontSize: 13, fontWeight: 700, textDecoration: "none" }}>
               Giriş Yap

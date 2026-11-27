@@ -51,7 +51,7 @@ export default function DeliveryRefundPage() {
         {
           heading: "İade Süreci",
           body: [
-            "İade talepleriniz için pazarlama@marssoft.com.tr adresine, kayıtlı e-posta adresinizden ve ödeme bilgilerinizi (tarih, tutar) belirterek başvurabilirsiniz. Talepler en geç 3 iş günü içinde değerlendirilir.",
+            "İade talepleriniz için pazarlama@stokpanel.net adresine, kayıtlı e-posta adresinizden ve ödeme bilgilerinizi (tarih, tutar) belirterek başvurabilirsiniz. Talepler en geç 3 iş günü içinde değerlendirilir.",
             "Onaylanan iadeler, ödemenin yapıldığı karta iyzico aracılığıyla aynı yöntemle yapılır. Tutarın hesabınıza yansıma süresi bankanıza bağlı olarak 2-10 iş günüdür. Banka havalesi/EFT ile yapılan ödemelerde iade, bildireceğiniz IBAN'a gerçekleştirilir.",
           ],
         },
@@ -64,7 +64,7 @@ export default function DeliveryRefundPage() {
         {
           heading: "İletişim",
           body: [
-            "Teslimat ve iade ile ilgili sorularınız için pazarlama@marssoft.com.tr adresinden bizimle iletişime geçebilirsiniz.",
+            "Teslimat ve iade ile ilgili sorularınız için pazarlama@stokpanel.net adresinden bizimle iletişime geçebilirsiniz.",
           ],
         },
       ]}

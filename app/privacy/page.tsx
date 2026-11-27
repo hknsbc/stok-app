@@ -19,7 +19,7 @@ export default function PrivacyPage() {
                 "Mersis No: 3476249195000011",
                 "Ticaret Sicil No: 18968-5",
                 "Adres: Küçükbakkalköy Mah. Selvili Sk. No: 4 İç Kapı No: 20 Ataşehir/İstanbul",
-                "E-posta: pazarlama@marssoft.com.tr",
+                "E-posta: pazarlama@stokpanel.net",
               ],
             },
           ],
@@ -72,7 +72,7 @@ export default function PrivacyPage() {
         {
           heading: "İletişim",
           body: [
-            "Gizlilik Politikası ile ilgili sorularınız için pazarlama@marssoft.com.tr adresinden bizimle iletişime geçebilirsiniz.",
+            "Gizlilik Politikası ile ilgili sorularınız için pazarlama@stokpanel.net adresinden bizimle iletişime geçebilirsiniz.",
           ],
         },
       ]}

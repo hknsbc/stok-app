@@ -60,7 +60,7 @@ export default function TermsPage() {
         {
           heading: "İletişim",
           body: [
-            "Kullanım Şartları ile ilgili sorularınız için pazarlama@marssoft.com.tr adresinden bizimle iletişime geçebilirsiniz.",
+            "Kullanım Şartları ile ilgili sorularınız için pazarlama@stokpanel.net adresinden bizimle iletişime geçebilirsiniz.",
           ],
         },
       ]}

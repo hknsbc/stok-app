@@ -473,7 +473,7 @@ function Pricing() {
       color: PURPLE,
       popular: true,
       cta: "Fiyat Al",
-      ctaLink: "mailto:pazarlama@marssoft.com.tr?subject=VetPanel Business Fiyat Talebi",
+      ctaLink: "mailto:pazarlama@stokpanel.net?subject=VetPanel Business Fiyat Talebi",
       features: ["Pro plan dahil", "Çoklu veteriner & personel", "Çoklu şube / klinik", "Laboratuvar entegrasyonu", "Batch & seri no takibi", "Gelişmiş raporlar", "Öncelikli destek"],
     },
     {
@@ -482,7 +482,7 @@ function Pricing() {
       color: "#F59E0B",
       popular: false,
       cta: "İletişime Geç",
-      ctaLink: "mailto:pazarlama@marssoft.com.tr?subject=VetPanel Enterprise Teklif",
+      ctaLink: "mailto:pazarlama@stokpanel.net?subject=VetPanel Enterprise Teklif",
       features: ["Business plan dahil", "Hastane / zincir klinik modülleri", "Özel entegrasyonlar & API", "Eğitim + onboarding", "%99.9 uptime SLA"],
     },
   ];
@@ -739,8 +739,8 @@ function Footer() {
           </div>
           <div>
             <h4 style={{ fontSize: 13, fontWeight: 700, color: "rgba(255,255,255,0.45)", letterSpacing: "0.5px", marginBottom: 16 }}>İLETİŞİM</h4>
-            <a href="mailto:pazarlama@marssoft.com.tr" style={{ display: "block", fontSize: 14, color: "rgba(255,255,255,0.55)", textDecoration: "none", marginBottom: 8 }}>
-              pazarlama@marssoft.com.tr
+            <a href="mailto:pazarlama@stokpanel.net" style={{ display: "block", fontSize: 14, color: "rgba(255,255,255,0.55)", textDecoration: "none", marginBottom: 8 }}>
+              pazarlama@stokpanel.net
             </a>
             <Link href="/login" style={{ display: "inline-block", marginTop: 12, padding: "8px 18px", background: BLUE, color: WHITE, borderRadius: 8, fontSize: 13, fontWeight: 700, textDecoration: "none" }}>
               Giriş Yap

@@ -38,7 +38,7 @@ export default function AboutPage() {
                 "Mersis No: 3476249195000011",
                 "Ticaret Sicil No: 18968-5",
                 "Adres: Küçükbakkalköy Mah. Selvili Sk. No: 4 İç Kapı No: 20 Ataşehir/İstanbul",
-                "E-posta: pazarlama@marssoft.com.tr",
+                "E-posta: pazarlama@stokpanel.net",
                 "Telefon / WhatsApp: +90 544 722 19 35",
               ],
             },
@@ -47,7 +47,7 @@ export default function AboutPage() {
         {
           heading: "İletişim",
           body: [
-            "Soru, öneri ve destek talepleriniz için pazarlama@marssoft.com.tr adresine e-posta gönderebilir veya WhatsApp üzerinden bize ulaşabilirsiniz. Satış sonrası destek talepleri en geç 1 iş günü içinde yanıtlanır.",
+            "Soru, öneri ve destek talepleriniz için pazarlama@stokpanel.net adresine e-posta gönderebilir veya WhatsApp üzerinden bize ulaşabilirsiniz. Satış sonrası destek talepleri en geç 1 iş günü içinde yanıtlanır.",
           ],
         },
       ]}

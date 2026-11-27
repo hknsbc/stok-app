@@ -34,7 +34,7 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
-                <a href="mailto:pazarlama@marssoft.com.tr" className="text-sidebar-accent-foreground/70 hover:text-sidebar-primary transition-colors">
+                <a href="mailto:pazarlama@stokpanel.net" className="text-sidebar-accent-foreground/70 hover:text-sidebar-primary transition-colors">
                   {lang === "tr" ? "Destek" : "Support"}
                 </a>
               </li>

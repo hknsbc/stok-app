@@ -428,7 +428,7 @@ function Pricing() {
       color: "#F59E0B",
       popular: false,
       cta: "Fiyat Al",
-      ctaHref: "mailto:pazarlama@marssoft.com.tr?subject=MarinePanel Enterprise Fiyat Talebi",
+      ctaHref: "mailto:pazarlama@stokpanel.net?subject=MarinePanel Enterprise Fiyat Talebi",
       features: ["Business plan dahil", "Sınırsız kullanıcı & marina", "Özel modüller & entegrasyonlar", "Muhasebe & ERP entegrasyonu", "Eğitim + onboarding", "SLA garantisi"],
     },
   ];
@@ -670,8 +670,8 @@ function Footer() {
           </div>
           <div>
             <h4 style={{ fontSize: 13, fontWeight: 700, color: "rgba(255,255,255,0.45)", letterSpacing: "0.5px", marginBottom: 16 }}>İLETİŞİM</h4>
-            <a href="mailto:pazarlama@marssoft.com.tr" style={{ display: "block", fontSize: 14, color: "rgba(255,255,255,0.55)", textDecoration: "none", marginBottom: 8 }}>
-              pazarlama@marssoft.com.tr
+            <a href="mailto:pazarlama@stokpanel.net" style={{ display: "block", fontSize: 14, color: "rgba(255,255,255,0.55)", textDecoration: "none", marginBottom: 8 }}>
+              pazarlama@stokpanel.net
             </a>
             <Link href="/login" style={{ display: "inline-block", marginTop: 12, padding: "8px 18px", background: CYAN, color: WHITE, borderRadius: 8, fontSize: 13, fontWeight: 700, textDecoration: "none" }}>
               Giriş Yap

@@ -19,7 +19,7 @@ export default function DistanceSalesPage() {
                 "Mersis No: 3476249195000011",
                 "Ticaret Sicil No: 18968-5",
                 "Adres: Küçükbakkalköy Mah. Selvili Sk. No: 4 İç Kapı No: 20 Ataşehir/İstanbul",
-                "E-posta: pazarlama@marssoft.com.tr",
+                "E-posta: pazarlama@stokpanel.net",
               ],
             },
             "ALICI: Sipariş sırasında ad-soyad/unvan, e-posta, telefon ve fatura bilgilerini bildiren ve hizmeti satın alan gerçek veya tüzel kişidir. Alıcı'nın bilgileri sipariş kaydında yer alır.",
