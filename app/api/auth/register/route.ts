@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
+import { STOK_PRO_PRODUCT_LIMIT } from "@/lib/plan-limits";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PLANS = ["temel", "profesyonel"] as const;
@@ -92,10 +93,16 @@ export async function POST(request: Request) {
     return Response.json({ error: "Kayıt tamamlanamadı. Lütfen tekrar deneyin." }, { status: 500 });
   }
 
-  if (isPro) {
+  if (isPro || isStok) {
     const { data: profile } = await supabaseAdmin.from("profiles").select("tenant_id").eq("id", userId).single();
     if (profile?.tenant_id) {
-      await supabaseAdmin.from("tenants").update({ has_branches: true }).eq("id", profile.tenant_id);
+      if (isPro) {
+        await supabaseAdmin.from("tenants").update({ has_branches: true }).eq("id", profile.tenant_id);
+      }
+      if (isStok) {
+        await supabaseAdmin.from("tenant_limits")
+          .upsert({ tenant_id: profile.tenant_id, max_products: STOK_PRO_PRODUCT_LIMIT });
+      }
     }
   }
 
