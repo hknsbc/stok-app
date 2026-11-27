@@ -73,11 +73,15 @@ describe("POST /api/auth/register", () => {
     expect((await call({ ...valid, phone: " " })).status).toBe(400);
   });
 
-  it("stok kaydı pasif (admin onayı bekler), otomatik giriş yok", async () => {
+  it("stok kaydı 14 gün deneme ile aktif, otomatik giriş yapılır", async () => {
     const res = await call(valid);
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: true, autoLogin: false });
-    expect(profilesUpdate.mock.calls[0][0]).toMatchObject({ is_active: false });
+    expect(await res.json()).toEqual({ ok: true, autoLogin: true });
+    const update = profilesUpdate.mock.calls[0][0];
+    expect(update).toMatchObject({ is_active: true });
+    const days = (new Date(update.subscription_expires_at).getTime() - Date.now()) / 86_400_000;
+    expect(days).toBeGreaterThan(13.9);
+    expect(days).toBeLessThan(14.1);
   });
 
   it("stok kaydına 100 ürün limiti tanımlanır", async () => {

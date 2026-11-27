@@ -826,7 +826,7 @@ export default function Login() {
                 : isForgotPassword
                   ? t.sendResetLink
                   : isRegister
-                    ? ((isPet || isVet) ? "7 Gün Ücretsiz Başla →" : t.signUp)
+                    ? ((isPet || isVet) ? "7 Gün Ücretsiz Başla →" : isStok ? "14 Gün Ücretsiz Başla →" : t.signUp)
                     : t.signIn}
             </button>
           </form>

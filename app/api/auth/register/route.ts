@@ -55,8 +55,10 @@ export async function POST(request: Request) {
 
   const plan = selectedPlan ?? "temel";
   const isPro = plan === "profesyonel";
-  const isPetTrial = mode === "pet" || mode === "vet";
   const isStok = mode === "stok";
+  // Pet/vet 7 gün, stok 14 gün ücretsiz deneme: hesap hemen aktif, otomatik giriş yapılır.
+  const trialDays = isStok ? 14 : mode === "pet" || mode === "vet" ? 7 : 0;
+  const hasTrial = trialDays > 0;
 
   if (isStok && !phone?.trim()) {
     return Response.json({ error: "Telefon numarası zorunludur." }, { status: 400 });
@@ -75,16 +77,16 @@ export async function POST(request: Request) {
   const userId = created.user.id;
   const now = new Date().toISOString();
   const trialExpiry = new Date();
-  trialExpiry.setDate(trialExpiry.getDate() + 7);
+  trialExpiry.setDate(trialExpiry.getDate() + trialDays);
 
   const { error: profileError } = await supabaseAdmin.from("profiles").update({
     plan,
-    is_active: isPetTrial,
+    is_active: hasTrial,
     marketing_consent: Boolean(marketingConsent),
     privacy_terms_accepted_at: now,
     kvkk_accepted_at: now,
     ...(isStok ? { phone: phone ?? null, company_name: companyName ?? null } : {}),
-    ...(isPetTrial ? { subscription_expires_at: trialExpiry.toISOString() } : {}),
+    ...(hasTrial ? { subscription_expires_at: trialExpiry.toISOString() } : {}),
   }).eq("id", userId);
 
   // Profil güncellenemezse hesap varsayılan (aktif) değerlerle kalmasın: kullanıcıyı geri al.
@@ -106,5 +108,5 @@ export async function POST(request: Request) {
     }
   }
 
-  return Response.json({ ok: true, autoLogin: isPetTrial });
+  return Response.json({ ok: true, autoLogin: hasTrial });
 }
