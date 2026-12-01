@@ -262,8 +262,41 @@ export default function Abonelik() {
   const [license, setLicense] = useState<LicenseInfo | null>(null);
   const [licenseLoading, setLicenseLoading] = useState(true);
 
+  const [paying, setPaying] = useState(false);
+  const [payError, setPayError] = useState<string | null>(null);
+  const [payResult, setPayResult] = useState<"basarili" | "hata" | null>(null);
+
   const plans = PLANS[mode] ?? PLANS.stok;
   const meta = MODE_META[mode] ?? MODE_META.stok;
+
+  // iyzico dönüşünde /abonelik?odeme=basarili|hata
+  useEffect(() => {
+    const r = new URLSearchParams(window.location.search).get("odeme");
+    if (r === "basarili" || r === "hata") setPayResult(r);
+  }, []);
+
+  const startPayment = async (planKey: string) => {
+    setPayError(null);
+    setPaying(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const res = await fetch("/api/iyzico/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session?.access_token ?? ""}` },
+        body: JSON.stringify({ plan: planKey }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.url) {
+        setPayError(json?.error ?? "Ödeme başlatılamadı. Lütfen tekrar deneyin.");
+        setPaying(false);
+        return;
+      }
+      window.location.href = json.url;
+    } catch {
+      setPayError("Ödeme başlatılamadı. Lütfen tekrar deneyin.");
+      setPaying(false);
+    }
+  };
 
   useEffect(() => {
     const fetchPlan = async () => {
@@ -314,6 +347,18 @@ export default function Abonelik() {
           <h1 style={{ fontSize: 28, fontWeight: "bold", marginBottom: 8 }}>{meta.title}</h1>
           <p style={{ color: "#888", fontSize: 15 }}>{meta.subtitle}</p>
         </div>
+
+        {payResult && (
+          <div style={{
+            marginBottom: 24, padding: "14px 18px", borderRadius: 12, fontSize: 14, fontWeight: 600,
+            background: payResult === "basarili" ? "#ecfdf5" : "#fef2f2",
+            color: payResult === "basarili" ? "#047857" : "#b91c1c",
+          }}>
+            {payResult === "basarili"
+              ? "Ödemeniz alındı, aboneliğiniz yenilendi. Teşekkür ederiz!"
+              : "Ödeme tamamlanamadı. Kartınızdan çekim yapılmadıysa tekrar deneyebilirsiniz."}
+          </div>
+        )}
 
         {/* Lisans durumu */}
         {!licenseLoading && license && (
@@ -452,14 +497,20 @@ export default function Abonelik() {
                   </a>
                 ) : (
                   <button
+                    onClick={mode === "stok" ? () => startPayment(plan.key) : undefined}
+                    disabled={paying}
                     style={{
                       width: "100%", padding: "11px 0",
                       background: plan.color, color: "white", border: "none",
-                      borderRadius: 8, cursor: "pointer", fontSize: 14, fontWeight: "bold",
+                      borderRadius: 8, cursor: paying ? "wait" : "pointer", fontSize: 14, fontWeight: "bold",
+                      opacity: paying ? 0.7 : 1,
                     }}
                   >
-                    Başla →
+                    {paying ? "Yönlendiriliyor..." : mode === "stok" ? "Şimdi Öde →" : "Başla →"}
                   </button>
+                )}
+                {payError && !plan.contactUs && !isCurrent && mode === "stok" && (
+                  <p style={{ color: "#b91c1c", fontSize: 12, marginTop: 8, textAlign: "center" }}>{payError}</p>
                 )}
               </div>
             );
