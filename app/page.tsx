@@ -93,9 +93,7 @@ function AnaSayfa() {
         .eq("id", user.id)
         .single();
 
-      const tid = profile?.tenant_id as string | undefined;
-      if (!tid) return;
-
+      // Firma adı ve lisans, tenant'a bağlı olmayan (örn. yönetici) hesaplarda da görünsün
       setFirmaAdi(profile?.company_name ?? user.email ?? null);
 
       if (profile?.subscription_status === "active") {
@@ -105,6 +103,9 @@ function AnaSayfa() {
       } else {
         setLisansDurumu(t.statusActive);
       }
+
+      const tid = profile?.tenant_id as string | undefined;
+      if (!tid) return;
 
       await fetchStats(tid);
 
