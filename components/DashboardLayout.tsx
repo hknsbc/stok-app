@@ -28,6 +28,8 @@ import {
   Wallet,
   CalendarCheck,
   Warehouse,
+  Calculator,
+  ChevronDown,
 } from "lucide-react";
 import { useLang } from "@/lib/LangContext";
 import { useMode } from "@/lib/ModeContext";
@@ -67,6 +69,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const [companyName, setCompanyName] = useState<string | null>(authCache?.companyName ?? null);
   const [welcome, setWelcome] = useState<"off" | "show" | "out">("off");
   const [playNavIntro] = useState(() => !navIntroPlayed);
+  const [muhasebeAcik, setMuhasebeAcik] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
   const { t, lang } = useLang();
@@ -320,6 +323,32 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                 <ClipboardList size={18} />
                 Hareketler
               </Link>
+              <button
+                type="button"
+                onClick={() => setMuhasebeAcik((a) => !a)}
+                aria-expanded={muhasebeAcik || pathname.startsWith("/on-muhasebe")}
+                className={navCls(pathname.startsWith("/on-muhasebe"))}
+                style={{ ...navLinkStyle(pathname.startsWith("/on-muhasebe")), width: "100%", border: "none", cursor: "pointer", textAlign: "left", font: "inherit", fontSize: 14 }}
+              >
+                <Calculator size={18} />
+                <span style={{ flex: 1 }}>Ön Muhasebe</span>
+                <ChevronDown size={14} style={{ transition: "transform .2s", transform: (muhasebeAcik || pathname.startsWith("/on-muhasebe")) ? "rotate(180deg)" : "none" }} />
+              </button>
+              {(muhasebeAcik || pathname.startsWith("/on-muhasebe")) && (
+                <div style={{ marginLeft: 14, borderLeft: "1px solid rgba(255,255,255,0.15)", paddingLeft: 6 }}>
+                  {[
+                    { href: "/on-muhasebe/cariler", label: "Cari Hesaplar" },
+                    { href: "/on-muhasebe/tahsilatlar", label: "Tahsilatlar" },
+                    { href: "/on-muhasebe/odemeler", label: "Ödemeler" },
+                    { href: "/on-muhasebe/giderler", label: "Giderler" },
+                    { href: "/on-muhasebe/kasa-banka", label: "Kasa & Banka" },
+                  ].map((s) => (
+                    <Link key={s.href} href={s.href} onClick={handleNavClick} className={navCls(pathname.startsWith(s.href))} style={{ ...navLinkStyle(pathname.startsWith(s.href)), fontSize: 13, padding: "8px 12px" }}>
+                      {s.label}
+                    </Link>
+                  ))}
+                </div>
+              )}
               <Link href="/ayarlar" onClick={handleNavClick} className={navCls(pathname === "/ayarlar")} style={navLinkStyle(pathname === "/ayarlar")}>
                 <Settings size={18} />
                 Ayarlar

@@ -19,7 +19,8 @@ type CartItem = {
   quantity: number;
 };
 
-type OdemeYontemi = "nakit" | "banka" | "kredi_kart";
+type OdemeYontemi = "nakit" | "banka" | "kredi_kart" | "veresiye";
+type CariOption = { id: string; name: string };
 type Warehouse = { id: string; name: string; is_default: boolean };
 
 export default function YeniSatis() {
@@ -36,11 +37,15 @@ export default function YeniSatis() {
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [warehouseId, setWarehouseId] = useState("");
   const [lastGroupId, setLastGroupId] = useState<string | null>(null);
+  const [cariler, setCariler] = useState<CariOption[]>([]);
+  const [cariId, setCariId] = useState("");
   const barcodeRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     fetchProducts();
     fetchWarehouses();
+    fetchAllRows<CariOption>((f, t) => supabase.from("customers").select("id, name").order("name").order("id").range(f, t))
+      .then(({ data }) => { if (data) setCariler(data); });
     barcodeRef.current?.focus();
   }, []);
 
@@ -122,13 +127,15 @@ export default function YeniSatis() {
   const handleOnay = async () => {
     if (cart.length === 0) return;
     if (!warehouseId) { alert("Lütfen bir depo seçin."); return; }
+    if (odeme === "veresiye" && !cariId) { alert("Veresiye satış için cari seçmelisiniz."); return; }
     setSaving(true);
 
     // Stok kontrolü, satış kaydı ve stok düşümü tek transaction içinde (RPC) yapılır.
     const { data: groupId, error } = await supabase.rpc("record_sale", {
       p_warehouse: warehouseId,
       p_payment_method: odeme,
-      p_notes: `Payment: ${odeme === "nakit" ? "Nakit" : odeme === "banka" ? "Banka" : "Kredi Kartı"}`,
+      p_customer: cariId || null,
+      p_notes: `Payment: ${odeme === "nakit" ? "Nakit" : odeme === "banka" ? "Banka" : odeme === "veresiye" ? "Veresiye" : "Kredi Kartı"}`,
       p_items: cart.map((item) => ({
         product_id: item.product.id,
         quantity: item.quantity,
@@ -139,6 +146,7 @@ export default function YeniSatis() {
     if (error) { alert(`${t.errorPrefix} ${error.message}`); setSaving(false); return; }
 
     setCart([]);
+    setCariId("");
     setSuccess(true);
     setLastGroupId(groupId);
     setSaving(false);
@@ -334,18 +342,30 @@ export default function YeniSatis() {
                 ))}
               </select>
 
-              <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
-                {(["nakit", "banka", "kredi_kart"] as OdemeYontemi[]).map((y) => (
+              <div style={{ display: "flex", gap: 8, marginBottom: 14, flexWrap: "wrap" }}>
+                {(["nakit", "banka", "kredi_kart", "veresiye"] as OdemeYontemi[]).map((y) => (
                   <button key={y} onClick={() => setOdeme(y)} style={{
-                    flex: 1, padding: "9px 0", borderRadius: 8, cursor: "pointer", fontSize: 13, fontWeight: 600,
+                    flex: "1 1 40%", padding: "9px 0", borderRadius: 8, cursor: "pointer", fontSize: 13, fontWeight: 600,
                     border: "2px solid " + (odeme === y ? "#6366f1" : "#e5e7eb"),
                     background: odeme === y ? "#6366f1" : "white",
                     color: odeme === y ? "white" : "#333",
                   }}>
-                    {y === "nakit" ? t.cash : y === "banka" ? "🏦 Banka" : t.creditCard}
+                    {y === "nakit" ? t.cash : y === "banka" ? "🏦 Banka" : y === "veresiye" ? "📒 Veresiye" : t.creditCard}
                   </button>
                 ))}
               </div>
+
+              <label style={{ fontSize: 12, color: "#555", fontWeight: 600, display: "block", marginBottom: 6 }}>
+                👤 Cari{odeme === "veresiye" ? " (zorunlu)" : " (opsiyonel)"}
+              </label>
+              <select
+                value={cariId}
+                onChange={(e) => setCariId(e.target.value)}
+                style={{ width: "100%", padding: "8px 10px", border: `1px solid ${odeme === "veresiye" && !cariId ? "#ef4444" : "#ddd"}`, borderRadius: 8, fontSize: 13, marginBottom: 14 }}
+              >
+                <option value="">Cari seçilmedi</option>
+                {cariler.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
 
               {success && (
                 <div style={{ background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: 8, padding: 12, textAlign: "center", marginBottom: 12 }}>

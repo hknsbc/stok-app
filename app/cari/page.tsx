@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import DashboardLayout from "@/components/DashboardLayout";
 import { useLang } from "@/lib/LangContext";
+import { useMode } from "@/lib/ModeContext";
+import Link from "next/link";
 
 type CustomerType = "musteri" | "tedarikci" | "her_ikisi";
 
@@ -29,6 +31,7 @@ const TYPE_COLORS: Record<CustomerType, string> = {
 
 export default function Cari() {
   const { t } = useLang();
+  const { mode } = useMode();
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Customer | null>(null);
@@ -84,7 +87,13 @@ export default function Cari() {
   };
 
   const handleDelete = async (id: string) => {
-    await supabase.from("customers").delete().eq("id", id);
+    const { error } = await supabase.from("customers").delete().eq("id", id);
+    if (error) {
+      alert(error.code === "23503"
+        ? "Bu cariye bağlı kayıtlar (satış, alış, tahsilat, ödeme veya gider) olduğu için silinemez."
+        : error.message);
+      return;
+    }
     setCustomers(customers.filter((c) => c.id !== id));
   };
 
@@ -159,6 +168,9 @@ export default function Cari() {
                 <td style={{ padding: 12 }}>{c.email}</td>
                 <td style={{ padding: 12 }}>{c.address}</td>
                 <td style={{ padding: 12 }}>
+                  {mode === "stok" && (
+                    <Link href={`/on-muhasebe/cariler/${c.id}`} style={{ padding: "6px 12px", background: "#059669", color: "white", borderRadius: 6, textDecoration: "none", marginRight: 8, fontSize: 14 }}>Hesap</Link>
+                  )}
                   <button onClick={() => handleEdit(c)} style={{ padding: "6px 12px", background: "blue", color: "white", borderRadius: 6, border: "none", cursor: "pointer", marginRight: 8 }}>{t.edit}</button>
                   <button onClick={() => handleDelete(c.id)} style={{ padding: "6px 12px", background: "red", color: "white", borderRadius: 6, border: "none", cursor: "pointer" }}>{t.delete}</button>
                 </td>

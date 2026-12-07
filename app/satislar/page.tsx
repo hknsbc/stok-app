@@ -14,9 +14,11 @@ type Sale = {
   total: number;
   date: string;
   notes: string;
-  payment_method: "nakit" | "banka" | "kredi_kart" | null;
+  payment_method: OdemeTipi | null;
   sale_group_id: string | null;
 };
+
+type OdemeTipi = "nakit" | "banka" | "kredi_kart" | "veresiye";
 
 type Customer = { id: string; name: string; type?: string };
 type Product = { id: string; name: string; price: number; selling_price: number };
@@ -37,7 +39,7 @@ export default function Satislar() {
   const [price, setPrice] = useState("0");
   const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
   const [notes, setNotes] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState<"nakit" | "banka" | "kredi_kart">("nakit");
+  const [paymentMethod, setPaymentMethod] = useState<OdemeTipi>("nakit");
 
   useEffect(() => { fetchAll(); }, []);
 
@@ -92,6 +94,7 @@ export default function Satislar() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (paymentMethod === "veresiye" && !customerId) { alert("Veresiye satış için cari seçmelisiniz."); return; }
     const qty = Number(quantity);
     const unitPrice = Number(price);
     const total = qty * unitPrice;
@@ -164,11 +167,12 @@ export default function Satislar() {
               style={{ padding: 10, border: "1px solid #ccc", borderRadius: 6 }} />
             <input type="number" placeholder={t.unitPrice} value={price} onChange={(e) => setPrice(e.target.value)}
               style={{ padding: 10, border: "1px solid #ccc", borderRadius: 6 }} />
-            <select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as "nakit" | "banka" | "kredi_kart")}
+            <select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as OdemeTipi)}
               style={{ padding: 10, border: "1px solid #ccc", borderRadius: 6 }}>
               <option value="nakit">💵 Nakit</option>
               <option value="banka">🏦 Banka</option>
               <option value="kredi_kart">💳 Kredi Kartı</option>
+              <option value="veresiye">📒 Veresiye (cariye yaz)</option>
             </select>
             <input type="date" value={date} onChange={(e) => setDate(e.target.value)}
               style={{ padding: 10, border: "1px solid #ccc", borderRadius: 6 }} />
@@ -212,7 +216,7 @@ export default function Satislar() {
                 <td style={{ padding: 12 }}>{s.price} TL</td>
                 <td style={{ padding: 12 }}>{s.total} TL</td>
                 <td style={{ padding: 12 }}>
-                  {s.payment_method === "nakit" ? "💵 Nakit" : s.payment_method === "banka" ? "🏦 Banka" : s.payment_method === "kredi_kart" ? "💳 Kredi Kartı" : "—"}
+                  {s.payment_method === "nakit" ? "💵 Nakit" : s.payment_method === "banka" ? "🏦 Banka" : s.payment_method === "kredi_kart" ? "💳 Kredi Kartı" : s.payment_method === "veresiye" ? "📒 Veresiye" : "—"}
                 </td>
                 <td style={{ padding: 12 }}>
                   {s.sale_group_id && (

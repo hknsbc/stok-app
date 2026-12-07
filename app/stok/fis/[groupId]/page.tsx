@@ -10,7 +10,7 @@ type SaleLine = {
   price: number;
   total: number;
   date: string;
-  payment_method: "nakit" | "banka" | "kredi_kart" | null;
+  payment_method: "nakit" | "banka" | "kredi_kart" | "veresiye" | null;
   notes: string | null;
 };
 
@@ -49,7 +49,7 @@ export default function FisPage({ params }: { params: Promise<{ groupId: string 
 
   const total = lines.reduce((a, l) => a + Number(l.total || 0), 0);
   const paymentLabel = (pm: SaleLine["payment_method"]) =>
-    pm === "nakit" ? "Nakit" : pm === "banka" ? "Banka" : pm === "kredi_kart" ? "Kredi Kartı" : "—";
+    pm === "nakit" ? "Nakit" : pm === "banka" ? "Banka" : pm === "kredi_kart" ? "Kredi Kartı" : pm === "veresiye" ? "Veresiye" : "—";
 
   if (loading) {
     return <div style={{ padding: 40, textAlign: "center", color: "#888" }}>Yükleniyor...</div>;

@@ -1,0 +1,371 @@
+// Gerçek migration dosyasını (supabase/migrations/20261207_on_muhasebe.sql) bellek içi bir
+// Postgres'te (PGlite) çalıştırır; bakiye mantığını, kısıtları, soft delete'i ve RLS'i sınar.
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { PGlite } from "@electric-sql/pglite";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+type Row = Record<string, unknown>;
+let db: PGlite;
+
+const TENANT_A = "aaaaaaaa-0000-0000-0000-000000000001";
+const TENANT_B = "bbbbbbbb-0000-0000-0000-000000000002";
+const ids = {} as Record<"wh" | "prod" | "musteri" | "tedarikci" | "kasa" | "kat" | "musteriB", string>;
+let grpNakit = "";
+let tahId = "";
+
+const q = async (sql: string, params: unknown[] = []): Promise<Row[]> => (await db.query(sql, params)).rows as Row[];
+const num = async (sql: string, params: unknown[] = []) => Number((await q(sql, params))[0]?.v);
+
+// Supabase'deki gibi: kullanıcı bağlamı (tenant) + authenticated rolü (RLS devrede)
+async function como<T>(tenant: string, fn: () => Promise<T>): Promise<T> {
+  await db.exec(`select set_config('app.tenant', '${tenant}', false)`);
+  await db.exec("set role authenticated");
+  try { return await fn(); } finally { await db.exec("reset role"); }
+}
+
+const bakiye = (cari: string) => num("select bakiye as v from cari_bakiyeleri where cari_id = $1", [cari]);
+const kasaBakiye = () => num("select bakiye as v from kasa_bakiyeleri where kasa_banka_id = $1", [ids.kasa]);
+const kalem = (qty: number, price: number) => JSON.stringify([{ product_id: ids.prod, quantity: qty, price, cost: 5 }]);
+
+const STUB = `
+  create schema auth;
+  create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('app.uid', true), '')::uuid $$;
+  create role authenticated; create role anon;
+  grant usage on schema public to authenticated, anon;
+  alter default privileges in schema public grant all on tables to authenticated;
+  alter default privileges in schema public grant all on functions to authenticated;
+
+  create table tenants (id uuid primary key default gen_random_uuid(), name text);
+  create function current_tenant_id() returns uuid language sql stable as $$ select nullif(current_setting('app.tenant', true), '')::uuid $$;
+  create table profiles (id uuid primary key, tenant_id uuid);
+  create table customers (id uuid primary key default gen_random_uuid(), tenant_id uuid not null references tenants(id),
+    name text not null, type text not null default 'musteri', phone text, email text, address text, created_at timestamptz default now());
+  create table products (id uuid primary key default gen_random_uuid(), tenant_id uuid not null, name text, price numeric default 0, selling_price numeric default 0, stock integer default 0);
+  create table warehouses (id uuid primary key default gen_random_uuid(), tenant_id uuid not null, name text);
+  create table sales (id uuid primary key default gen_random_uuid(), tenant_id uuid not null, product_id uuid, customer_id uuid references customers(id),
+    warehouse_id uuid, quantity integer, price numeric, total numeric, cost numeric, date date, notes text, payment_method text,
+    sale_group_id uuid not null default gen_random_uuid(), created_at timestamptz not null default now());
+  create table purchases (id uuid primary key default gen_random_uuid(), tenant_id uuid not null, product_id uuid, customer_id uuid references customers(id),
+    warehouse_id uuid, quantity integer, price numeric, total numeric, date date, notes text, created_at timestamptz not null default now());
+  create function apply_stock_change(uuid, uuid, uuid, integer, text, text, text default null) returns void language sql as $$ select $$;
+  create function record_purchase(p_warehouse uuid, p_product uuid, p_quantity integer, p_price numeric, p_customer uuid default null, p_date date default current_date, p_notes text default null)
+    returns uuid language plpgsql as $$ declare v uuid; begin
+      insert into purchases (tenant_id, product_id, customer_id, warehouse_id, quantity, price, total, date, notes)
+      values (current_tenant_id(), p_product, p_customer, p_warehouse, p_quantity, p_price, p_price * p_quantity, p_date, p_notes) returning id into v;
+      return v; end $$;
+
+  do $$ declare t text; begin
+    foreach t in array array['customers', 'sales', 'purchases', 'products', 'warehouses'] loop
+      execute format('alter table %I enable row level security', t);
+      execute format('create policy %I on %I for all using (tenant_id = current_tenant_id()) with check (tenant_id = current_tenant_id())', t || '_t', t);
+    end loop;
+  end $$;
+`;
+
+const MIGRATION = readFileSync(path.join(process.cwd(), "supabase/migrations/20261207_on_muhasebe.sql"), "utf8");
+
+beforeAll(async () => {
+  db = new PGlite();
+  await db.exec(STUB);
+  await db.exec(`insert into tenants (id, name) values ('${TENANT_A}', 'A'), ('${TENANT_B}', 'B')`);
+  await db.exec(MIGRATION);
+
+  await como(TENANT_A, async () => {
+    ids.wh = (await q("insert into warehouses (tenant_id, name) values ($1, 'D') returning id", [TENANT_A]))[0].id as string;
+    ids.prod = (await q("insert into products (tenant_id, name, price, selling_price) values ($1, 'URUN', 5, 100) returning id", [TENANT_A]))[0].id as string;
+    ids.musteri = (await q("insert into customers (tenant_id, name, type) values ($1, 'MUSTERI', 'musteri') returning id", [TENANT_A]))[0].id as string;
+    ids.tedarikci = (await q("insert into customers (tenant_id, name, type) values ($1, 'TEDARIKCI', 'tedarikci') returning id", [TENANT_A]))[0].id as string;
+    ids.kasa = (await q("insert into kasa_banka_hesaplari (tenant_id, ad, tur, acilis_bakiyesi) values ($1, 'KASA', 'kasa', 1000) returning id", [TENANT_A]))[0].id as string;
+    ids.kat = (await q("select id from gider_kategorileri where tenant_id = $1 and deleted_at is null order by ad limit 1", [TENANT_A]))[0].id as string;
+
+    // Spec senaryosu
+    await q("select record_sale($1, 'veresiye', $2::jsonb, $3)", [ids.wh, kalem(10, 100), ids.musteri]); // 1000 veresiye
+    grpNakit = (await q("select record_sale($1, 'nakit', $2::jsonb, $3) as g", [ids.wh, kalem(3, 100), ids.musteri]))[0].g as string; // 300 peşin
+    tahId = (await q(
+      "insert into tahsilatlar (tenant_id, cari_id, tarih, tutar, odeme_yontemi, kasa_banka_id) values ($1, $2, current_date, 400, 'nakit', $3) returning id",
+      [TENANT_A, ids.musteri, ids.kasa]))[0].id as string; // kısmi tahsilat
+    await q("select record_purchase($1, $2, 20, 100, $3)", [ids.wh, ids.prod, ids.tedarikci]); // alış 2000
+    await q("insert into odemeler (tenant_id, cari_id, tarih, tutar, odeme_yontemi, kasa_banka_id) values ($1, $2, current_date, 750, 'nakit', $3)",
+      [TENANT_A, ids.tedarikci, ids.kasa]); // ödeme 750
+    await q("insert into giderler (tenant_id, tarih, kategori_id, tutar, cari_id) values ($1, current_date, $2, 500, $3)",
+      [TENANT_A, ids.kat, ids.tedarikci]); // cariye bağlı gider 500
+    await q("insert into giderler (tenant_id, tarih, kategori_id, tutar, kdv_orani, odeme_yontemi, kasa_banka_id) values ($1, current_date, $2, 200, 20, 'nakit', $3)",
+      [TENANT_A, ids.kat, ids.kasa]); // kasa gideri 200
+  });
+  await db.exec(`insert into customers (id, tenant_id, name) values ('bbbbbbbb-0000-0000-0000-0000000000c1', '${TENANT_B}', 'B-MUSTERI')`);
+  ids.musteriB = "bbbbbbbb-0000-0000-0000-0000000000c1";
+}, 120_000);
+
+afterAll(async () => { await db?.close(); });
+
+describe("migration", () => {
+  it("tekrar çalıştırılabilir (idempotent) ve veriyi bozmaz", async () => {
+    const once = await como(TENANT_A, () => bakiye(ids.musteri));
+    await db.exec(MIGRATION);
+    expect(await como(TENANT_A, () => bakiye(ids.musteri))).toBe(once);
+  });
+
+  it("5 tabloda RLS açık, view'lar security_invoker", async () => {
+    const t = await q(`select count(*)::int as n from pg_tables where schemaname='public' and rowsecurity
+      and tablename in ('kasa_banka_hesaplari','gider_kategorileri','tahsilatlar','odemeler','giderler')`);
+    expect(t[0].n).toBe(5);
+    const v = await q(`select relname, reloptions::text as o from pg_class where relname in
+      ('cari_hareketler','cari_hareketler_bakiyeli','cari_bakiyeleri','kasa_hareketleri','kasa_bakiyeleri')`);
+    expect(v).toHaveLength(5);
+    for (const r of v) expect(r.o).toContain("security_invoker=true");
+  });
+
+  it("her tenant'a 13 varsayılan gider kategorisi yazıldı; yeni tenant'a trigger ile gelir", async () => {
+    expect(await num("select count(*)::int as v from gider_kategorileri where tenant_id = $1", [TENANT_A])).toBe(13);
+    await db.exec("insert into tenants (id, name) values ('cccccccc-0000-0000-0000-000000000003', 'C')");
+    expect(await num("select count(*)::int as v from gider_kategorileri where tenant_id = 'cccccccc-0000-0000-0000-000000000003'")).toBe(13);
+  });
+});
+
+describe("cari bakiyeleri (spec senaryosu)", () => {
+  it("müşteri: borç 1300, alacak 700, bakiye +600 Borçlu", async () => {
+    await como(TENANT_A, async () => {
+      const r = (await q("select * from cari_bakiyeleri where cari_id = $1", [ids.musteri]))[0];
+      expect(Number(r.toplam_borc)).toBe(1300);
+      expect(Number(r.toplam_alacak)).toBe(700);
+      expect(Number(r.bakiye)).toBe(600);
+      expect(r.durum).toBe("Borçlu");
+    });
+  });
+
+  it("tedarikçi: borç 750, alacak 2500, bakiye −1750 Alacaklı", async () => {
+    await como(TENANT_A, async () => {
+      const r = (await q("select * from cari_bakiyeleri where cari_id = $1", [ids.tedarikci]))[0];
+      expect(Number(r.toplam_borc)).toBe(750);
+      expect(Number(r.toplam_alacak)).toBe(2500);
+      expect(Number(r.bakiye)).toBe(-1750);
+      expect(r.durum).toBe("Alacaklı");
+    });
+  });
+
+  it("hareketsiz cari Kapalı görünür", async () => {
+    await db.exec(`insert into customers (id, tenant_id, name) values ('aaaaaaaa-0000-0000-0000-0000000000c9', '${TENANT_A}', 'BOS')`);
+    await como(TENANT_A, async () => {
+      const r = (await q("select durum, bakiye from cari_bakiyeleri where cari_id = 'aaaaaaaa-0000-0000-0000-0000000000c9'"))[0];
+      expect(r.durum).toBe("Kapalı");
+      expect(Number(r.bakiye)).toBe(0);
+    });
+  });
+
+  it("satış grubu tek borç satırıdır; peşin satış otomatik tahsilat satırı üretir, veresiye üretmez", async () => {
+    await como(TENANT_A, async () => {
+      expect(await num("select count(*)::int as v from cari_hareketler where cari_id = $1 and islem_turu = 'Satış'", [ids.musteri])).toBe(2);
+      expect(await num("select count(*)::int as v from cari_hareketler where cari_id = $1 and islem_turu = 'Peşin tahsilat'", [ids.musteri])).toBe(1);
+    });
+  });
+
+  it("alış tedarikçiye ALACAK, ödeme BORÇ, cariye bağlı gider ALACAK yazar", async () => {
+    await como(TENANT_A, async () => {
+      const r = await q("select islem_turu, borc, alacak from cari_hareketler where cari_id = $1 order by islem_turu", [ids.tedarikci]);
+      const byTur = Object.fromEntries(r.map((x) => [x.islem_turu as string, [Number(x.borc), Number(x.alacak)]]));
+      expect(byTur["Alış"]).toEqual([0, 2000]);
+      expect(byTur["Ödeme"]).toEqual([750, 0]);
+      expect(byTur["Gider"]).toEqual([0, 500]);
+    });
+  });
+
+  it("payment_method boş eski satış peşin sayılır (bakiye değişmez)", async () => {
+    await como(TENANT_A, async () => {
+      await q("update sales set payment_method = null where sale_group_id = $1", [grpNakit]);
+      expect(await bakiye(ids.musteri)).toBe(600);
+      await q("update sales set payment_method = 'nakit' where sale_group_id = $1", [grpNakit]);
+    });
+  });
+
+  it("satışı olmayan (carisiz) kayıtlar cari hareketlerine girmez", async () => {
+    await como(TENANT_A, async () => {
+      const once = await num("select count(*)::int as v from cari_hareketler");
+      await q("select record_sale($1, 'nakit', $2::jsonb)", [ids.wh, kalem(1, 100)]);
+      expect(await num("select count(*)::int as v from cari_hareketler")).toBe(once);
+    });
+  });
+});
+
+describe("kasa ve gider", () => {
+  it("kasa: 1000 + 400 − 750 − 200 = 450", async () => {
+    await como(TENANT_A, async () => expect(await kasaBakiye()).toBe(450));
+  });
+
+  it("cariye bağlı gider kasayı etkilemez, KDV dahil tutardan hesaplanır", async () => {
+    await como(TENANT_A, async () => {
+      expect(await num("select kdv_tutari as v from giderler where tutar = 200 and kdv_orani = 20")).toBe(33.33);
+      expect(await num("select kdv_tutari as v from giderler where tutar = 500")).toBe(0);
+    });
+  });
+});
+
+describe("ekstre", () => {
+  it("devir satırı en üstte; devir + dönem = dönem sonu", async () => {
+    await como(TENANT_A, async () => {
+      const gelecek = await q("select * from cari_ekstre($1, current_date + 1, current_date + 30)", [ids.musteri]);
+      expect(gelecek).toHaveLength(1);
+      expect(gelecek[0].islem_turu).toBe("Devir");
+      expect(Number(gelecek[0].bakiye)).toBe(600);
+      expect(Number(gelecek[0].borc)).toBe(600); // pozitif devir borç sütununda
+
+      const bugun = await q("select * from cari_ekstre($1, current_date, current_date) order by sira", [ids.musteri]);
+      expect(bugun).toHaveLength(5);
+      expect(bugun[0].islem_turu).toBe("Devir");
+      expect(Number(bugun[0].bakiye)).toBe(0);
+      expect(Number(bugun[4].bakiye)).toBe(600);
+      const borc = bugun.slice(1).reduce((a, r) => a + Number(r.borc), 0);
+      const alacak = bugun.slice(1).reduce((a, r) => a + Number(r.alacak), 0);
+      expect(borc).toBe(1300);
+      expect(alacak).toBe(700);
+    });
+  });
+
+  it("negatif devir alacak sütununa yazılır (tedarikçi)", async () => {
+    await como(TENANT_A, async () => {
+      const r = await q("select * from cari_ekstre($1, current_date + 1, current_date + 30)", [ids.tedarikci]);
+      expect(Number(r[0].alacak)).toBe(1750);
+      expect(Number(r[0].bakiye)).toBe(-1750);
+    });
+  });
+
+  it("yürüyen bakiye hareket listesiyle ekstrede aynıdır", async () => {
+    await como(TENANT_A, async () => {
+      const liste = await q("select bakiye from cari_hareketler_bakiyeli where cari_id = $1 order by tarih, olusturma, kaynak_id, sira_no", [ids.musteri]);
+      const ekstre = await q("select bakiye from cari_ekstre($1, current_date, current_date) order by sira", [ids.musteri]);
+      expect(liste.map((r) => Number(r.bakiye))).toEqual(ekstre.slice(1).map((r) => Number(r.bakiye)));
+    });
+  });
+
+  it("geçmiş tarihli hareket devire girer", async () => {
+    await como(TENANT_A, async () => {
+      await q("insert into tahsilatlar (tenant_id, cari_id, tarih, tutar, odeme_yontemi, kasa_banka_id) values ($1, $2, current_date - 60, 100, 'nakit', $3)", [TENANT_A, ids.musteri, ids.kasa]);
+      const r = await q("select * from cari_ekstre($1, current_date - 30, current_date) order by sira", [ids.musteri]);
+      expect(r[0].islem_turu).toBe("Devir");
+      expect(Number(r[0].alacak)).toBe(100); // 100 TL alacak devri
+      expect(Number(r[r.length - 1].bakiye)).toBe(500);
+      await q("delete from tahsilatlar where cari_id = $1 and tutar = 100", [ids.musteri]).catch(() => undefined);
+      await q("update tahsilatlar set deleted_at = now() where cari_id = $1 and tutar = 100", [ids.musteri]);
+    });
+  });
+});
+
+describe("soft delete ve çek/senet", () => {
+  it("silinen tahsilat bakiyeden ve kasadan düşer; istemci DELETE yapamaz", async () => {
+    await como(TENANT_A, async () => {
+      await q("update tahsilatlar set deleted_at = now() where id = $1", [tahId]);
+      expect(await bakiye(ids.musteri)).toBe(1000);
+      expect(await kasaBakiye()).toBe(50);
+      await expect(q("delete from tahsilatlar where id = $1", [tahId])).rejects.toThrow(/permission denied/i);
+    });
+  });
+
+  it("çek portföyde: cariye hemen, kasaya tahsil edilince; karşılıksız ikisinden de düşer", async () => {
+    await como(TENANT_A, async () => {
+      const id = (await q(
+        `insert into tahsilatlar (tenant_id, cari_id, tarih, tutar, odeme_yontemi, kasa_banka_id, vade_tarihi, cek_durumu)
+         values ($1, $2, current_date, 250, 'cek', $3, current_date + 30, 'portfoyde') returning id`,
+        [TENANT_A, ids.musteri, ids.kasa]))[0].id as string;
+      expect(await bakiye(ids.musteri)).toBe(750);
+      expect(await kasaBakiye()).toBe(50);
+      await q("update tahsilatlar set cek_durumu = 'tahsil_edildi' where id = $1", [id]);
+      expect(await kasaBakiye()).toBe(300);
+      await q("update tahsilatlar set cek_durumu = 'karsiliksiz' where id = $1", [id]);
+      expect(await bakiye(ids.musteri)).toBe(1000);
+      expect(await kasaBakiye()).toBe(50);
+    });
+  });
+});
+
+describe("kısıtlar", () => {
+  const ekle = (sql: string, params: unknown[]) => como(TENANT_A, () => q(sql, params));
+
+  it("tutar 0 veya negatif olamaz", async () => {
+    await expect(ekle("insert into tahsilatlar (tenant_id, cari_id, tarih, tutar, odeme_yontemi, kasa_banka_id) values ($1,$2,current_date,0,'nakit',$3)", [TENANT_A, ids.musteri, ids.kasa])).rejects.toThrow(/check constraint/i);
+    await expect(ekle("insert into odemeler (tenant_id, cari_id, tarih, tutar, odeme_yontemi, kasa_banka_id) values ($1,$2,current_date,-5,'nakit',$3)", [TENANT_A, ids.tedarikci, ids.kasa])).rejects.toThrow(/check constraint/i);
+    await expect(ekle("insert into giderler (tenant_id, tarih, tutar) values ($1,current_date,0)", [TENANT_A])).rejects.toThrow(/check constraint/i);
+  });
+
+  it("tarih zorunlu", async () => {
+    await expect(ekle("insert into tahsilatlar (tenant_id, cari_id, tarih, tutar, odeme_yontemi) values ($1,$2,null,10,'nakit')", [TENANT_A, ids.musteri])).rejects.toThrow(/null value/i);
+    await expect(ekle("insert into giderler (tenant_id, tarih, tutar) values ($1,null,10)", [TENANT_A])).rejects.toThrow(/null value/i);
+  });
+
+  it("çek/senet vadesiz olamaz; çek dışı yöntemde çek durumu olamaz", async () => {
+    await expect(ekle("insert into tahsilatlar (tenant_id, cari_id, tarih, tutar, odeme_yontemi, cek_durumu) values ($1,$2,current_date,10,'cek','portfoyde')", [TENANT_A, ids.musteri])).rejects.toThrow(/check constraint/i);
+    await expect(ekle("insert into tahsilatlar (tenant_id, cari_id, tarih, tutar, odeme_yontemi, cek_durumu) values ($1,$2,current_date,10,'nakit','portfoyde')", [TENANT_A, ids.musteri])).rejects.toThrow(/check constraint/i);
+  });
+
+  it("cariye bağlı gider kasa/banka ile birlikte olamaz", async () => {
+    await expect(ekle("insert into giderler (tenant_id, tarih, tutar, cari_id, kasa_banka_id) values ($1,current_date,10,$2,$3)", [TENANT_A, ids.tedarikci, ids.kasa])).rejects.toThrow(/check constraint/i);
+  });
+
+  it("geçersiz ödeme yöntemi ve KDV oranı reddedilir", async () => {
+    await expect(ekle("insert into tahsilatlar (tenant_id, cari_id, tarih, tutar, odeme_yontemi) values ($1,$2,current_date,10,'bitcoin')", [TENANT_A, ids.musteri])).rejects.toThrow(/check constraint/i);
+    await expect(ekle("insert into giderler (tenant_id, tarih, tutar, kdv_orani) values ($1,current_date,10,150)", [TENANT_A])).rejects.toThrow(/check constraint/i);
+  });
+
+  it("record_sale: veresiye için cari zorunlu, geçersiz yöntem reddedilir, veresiye bakiye oluşturur", async () => {
+    await expect(ekle("select record_sale($1, 'veresiye', $2::jsonb)", [ids.wh, kalem(1, 10)])).rejects.toThrow(/cari seçilmelidir/i);
+    await expect(ekle("select record_sale($1, 'bitcoin', $2::jsonb, $3)", [ids.wh, kalem(1, 10), ids.musteri])).rejects.toThrow(/Geçersiz ödeme yöntemi/i);
+    const once = await como(TENANT_A, () => bakiye(ids.musteri));
+    await ekle("select record_sale($1, 'veresiye', $2::jsonb, $3)", [ids.wh, kalem(2, 50), ids.musteri]);
+    expect(await como(TENANT_A, () => bakiye(ids.musteri))).toBe(once + 100);
+  });
+});
+
+describe("tenant izolasyonu (B kullanıcısı)", () => {
+  it("A'nın tablo ve view verisini görmez", async () => {
+    await como(TENANT_B, async () => {
+      for (const tbl of ["tahsilatlar", "odemeler", "giderler", "kasa_banka_hesaplari", "cari_hareketler", "cari_bakiyeleri", "kasa_bakiyeleri", "kasa_hareketleri"]) {
+        const n = await num(`select count(*)::int as v from ${tbl} where tenant_id = $1`, [TENANT_A]);
+        expect(n, `${tbl} A verisini sızdırıyor`).toBe(0);
+      }
+      expect(await num("select count(*)::int as v from gider_kategorileri where tenant_id = $1", [TENANT_A])).toBe(0);
+    });
+  });
+
+  it("A tenant'ına kayıt yazamaz", async () => {
+    await expect(como(TENANT_B, () => q(
+      "insert into tahsilatlar (tenant_id, cari_id, tarih, tutar, odeme_yontemi, kasa_banka_id) values ($1,$2,current_date,10,'nakit',$3)",
+      [TENANT_A, ids.musteri, ids.kasa]))).rejects.toThrow(/row-level security|Cari hesap bulunamadı/i);
+    // Referans da kendi tenant'ında olsa bile tenant_id=A yazılamaz (RLS WITH CHECK)
+    await expect(como(TENANT_B, () => q(
+      "insert into giderler (tenant_id, tarih, tutar) values ($1,current_date,10)", [TENANT_A]))).rejects.toThrow(/row-level security/i);
+  });
+
+  it("kendi tenant'ına ama A'nın cari/kasa/kategorisine bağlı kayıt yazamaz", async () => {
+    await expect(como(TENANT_B, () => q(
+      "insert into tahsilatlar (tenant_id, cari_id, tarih, tutar, odeme_yontemi) values ($1,$2,current_date,10,'nakit')",
+      [TENANT_B, ids.musteri]))).rejects.toThrow(/Cari hesap bulunamadı/);
+    await expect(como(TENANT_B, () => q(
+      "insert into odemeler (tenant_id, cari_id, tarih, tutar, odeme_yontemi, kasa_banka_id) values ($1,$2,current_date,10,'nakit',$3)",
+      [TENANT_B, ids.musteriB, ids.kasa]))).rejects.toThrow(/Kasa\/banka hesabı bulunamadı/);
+    await expect(como(TENANT_B, () => q(
+      "insert into giderler (tenant_id, tarih, tutar, kategori_id) values ($1,current_date,10,$2)",
+      [TENANT_B, ids.kat]))).rejects.toThrow(/Gider kategorisi bulunamadı/);
+  });
+
+  it("A'nın kaydını güncelleyemez / silemez", async () => {
+    await como(TENANT_B, async () => {
+      await q("update tahsilatlar set tutar = 1 where cari_id = $1", [ids.musteri]); // RLS: 0 satır
+    });
+    await como(TENANT_A, async () => expect(await bakiye(ids.musteri)).toBeGreaterThan(900));
+  });
+
+  it("A carisinin ekstresinde veri sızmaz (yalnız boş Devir satırı)", async () => {
+    await como(TENANT_B, async () => {
+      const r = await q("select * from cari_ekstre($1, current_date - 365, current_date)", [ids.musteri]);
+      expect(r).toHaveLength(1);
+      expect(Number(r[0].bakiye)).toBe(0);
+    });
+  });
+
+  it("anon rolü hiçbir ön muhasebe tablosunu okuyamaz", async () => {
+    await db.exec("set role anon");
+    try {
+      await expect(q("select * from tahsilatlar")).rejects.toThrow(/permission denied/i);
+      await expect(q("select * from cari_hareketler")).rejects.toThrow(/permission denied/i);
+    } finally { await db.exec("reset role"); }
+  });
+});

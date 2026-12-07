@@ -4,6 +4,7 @@ import { Users, Package, TrendingUp, BadgeCheck, ArrowRight, ShoppingCart, Alert
 import WarehouseScene from "./WarehouseScene";
 import { Reveal, CountUp, SpotCard, ParticleField, SplitWords } from "./motion";
 import { greeting } from "./greeting";
+import MuhasebeKartlari from "./MuhasebeKartlari";
 
 type Kritik = { id: string; name: string; stock: number; min_stock: number };
 
@@ -138,6 +139,9 @@ export default function StokHome(p: StokHomeProps) {
           );
         })}
       </div>
+
+      {/* Ön muhasebe özeti */}
+      <MuhasebeKartlari />
 
       {/* Kısayollar */}
       <div className="stats-grid" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 16 }}>
