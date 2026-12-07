@@ -75,6 +75,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const { t, lang } = useLang();
   const { mode, theme } = useMode();
   const isStok = mode === "stok";
+  const muhasebeAktif = pathname.startsWith("/on-muhasebe") || pathname === "/stok/kasa";
 
   useEffect(() => { navIntroPlayed = true; }, []);
 
@@ -299,7 +300,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
           )}
         </div>
         <nav className={isStok ? (playNavIntro ? "sp-nav-stagger" : "sp-nav-still") : undefined} style={{ flex: 1, padding: "12px 8px", overflowY: "auto" }}>
-          {menuItems.map((item) => {
+          {menuItems.filter((item) => !(isStok && item.path === "/yeni-satis")).map((item) => {
             const Icon = item.icon;
             const isActive = pathname === item.path;
             return (
@@ -311,10 +312,6 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
           })}
           {mode === "stok" && (
             <>
-              <Link href="/stok/kasa" onClick={handleNavClick} className={navCls(pathname === "/stok/kasa")} style={navLinkStyle(pathname === "/stok/kasa")}>
-                <Wallet size={18} />
-                Kasa
-              </Link>
               <Link href="/stok/depolar" onClick={handleNavClick} className={navCls(pathname.startsWith("/stok/depolar"))} style={navLinkStyle(pathname.startsWith("/stok/depolar"))}>
                 <Warehouse size={18} />
                 Depolar
@@ -326,15 +323,15 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
               <button
                 type="button"
                 onClick={() => setMuhasebeAcik((a) => !a)}
-                aria-expanded={muhasebeAcik || pathname.startsWith("/on-muhasebe")}
-                className={navCls(pathname.startsWith("/on-muhasebe"))}
-                style={{ ...navLinkStyle(pathname.startsWith("/on-muhasebe")), width: "100%", border: "none", cursor: "pointer", textAlign: "left", font: "inherit", fontSize: 14 }}
+                aria-expanded={muhasebeAcik || muhasebeAktif}
+                className={navCls(muhasebeAktif)}
+                style={{ ...navLinkStyle(muhasebeAktif), width: "100%", border: "none", cursor: "pointer", textAlign: "left", font: "inherit", fontSize: 14 }}
               >
                 <Calculator size={18} />
                 <span style={{ flex: 1 }}>Ön Muhasebe</span>
-                <ChevronDown size={14} style={{ transition: "transform .2s", transform: (muhasebeAcik || pathname.startsWith("/on-muhasebe")) ? "rotate(180deg)" : "none" }} />
+                <ChevronDown size={14} style={{ transition: "transform .2s", transform: (muhasebeAcik || muhasebeAktif) ? "rotate(180deg)" : "none" }} />
               </button>
-              {(muhasebeAcik || pathname.startsWith("/on-muhasebe")) && (
+              {(muhasebeAcik || muhasebeAktif) && (
                 <div style={{ marginLeft: 14, borderLeft: "1px solid rgba(255,255,255,0.15)", paddingLeft: 6 }}>
                   {[
                     { href: "/on-muhasebe/cariler", label: "Cari Hesaplar" },

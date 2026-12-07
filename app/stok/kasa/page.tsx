@@ -3,6 +3,7 @@ import { fetchAllRows } from "@/lib/fetch-all";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import DashboardLayout from "@/components/DashboardLayout";
+import Link from "next/link";
 
 const COLOR = "#6366f1";
 
@@ -78,6 +79,7 @@ export default function Kasa() {
   return (
     <DashboardLayout>
       <div>
+        <Link href="/on-muhasebe/kasa-banka" style={{ color: "#4f46e5", fontSize: 13, textDecoration: "none", display: "inline-block", marginBottom: 12 }}>← Ön Muhasebe / Kasa &amp; Banka</Link>
         <div style={{ marginBottom: 24, display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12 }}>
           <div>
             <h1 style={{ fontSize: 26, fontWeight: "bold", margin: 0, color: "#1e1b4b" }}>💰 Kasa</h1>
