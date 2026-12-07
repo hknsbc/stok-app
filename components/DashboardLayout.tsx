@@ -95,8 +95,8 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     { label: t.menuHome, path: "/", icon: Home },
     { label: t.menuCari, path: "/cari", icon: Users },
     { label: t.menuStok, path: "/stok", icon: Package },
-    { label: t.menuAlislar, path: "/alislar", icon: Truck },
-    { label: t.menuSatislar, path: "/satislar", icon: BarChart3 },
+    { label: isStok ? (lang === "tr" ? "Alış Faturaları" : "Purchase Invoices") : t.menuAlislar, path: "/alislar", icon: Truck },
+    { label: isStok ? (lang === "tr" ? "Satış Faturaları" : "Sales Invoices") : t.menuSatislar, path: "/satislar", icon: BarChart3 },
     ...(isStok ? [] : [{ label: t.menuYeniSatis, path: "/yeni-satis", icon: ShoppingCart }]),
     { label: t.menuRaporlar, path: "/raporlar", icon: FileText },
   ];

@@ -64,12 +64,14 @@ const STUB = `
 `;
 
 const MIGRATION = readFileSync(path.join(process.cwd(), "supabase/migrations/20261207_on_muhasebe.sql"), "utf8");
+const FATURALAR = readFileSync(path.join(process.cwd(), "supabase/migrations/20261210_invoices.sql"), "utf8");
 
 beforeAll(async () => {
   db = new PGlite();
   await db.exec(STUB);
   await db.exec(`insert into tenants (id, name) values ('${TENANT_A}', 'A'), ('${TENANT_B}', 'B')`);
   await db.exec(MIGRATION);
+  await db.exec(FATURALAR);
 
   await como(TENANT_A, async () => {
     ids.wh = (await q("insert into warehouses (tenant_id, name) values ($1, 'D') returning id", [TENANT_A]))[0].id as string;
@@ -103,6 +105,8 @@ describe("migration", () => {
   it("tekrar çalıştırılabilir (idempotent) ve veriyi bozmaz", async () => {
     const once = await como(TENANT_A, () => bakiye(ids.musteri));
     await db.exec(MIGRATION);
+    await db.exec(FATURALAR); // 20261207 görünümleri eski haline getirir; fatura migration'ı yeniden uygulanır
+    await db.exec(FATURALAR);
     expect(await como(TENANT_A, () => bakiye(ids.musteri))).toBe(once);
   });
 
@@ -398,6 +402,87 @@ describe("cari fatura bilgileri migration'ı", () => {
   it("başka tenant'ın cari fatura bilgisi görünmez (RLS)", async () => {
     await como(TENANT_B, async () => {
       expect(await num("select count(*)::int as v from customers where company_name = 'Firma A.Ş.'")).toBe(0);
+    });
+  });
+});
+
+describe("alış / satış faturaları", () => {
+  const kalemler = (...k: [number, number][]) => JSON.stringify(k.map(([qty, price]) => ({ product_id: ids.prod, quantity: qty, price })));
+  let urun2 = "";
+
+  it("kolonlar ve fonksiyon eklenir; mevcut alış satırları ayrı grup alır", async () => {
+    const cols = await q("select column_name from information_schema.columns where table_name in ('purchases','sales') and column_name in ('purchase_group_id','invoice_no')");
+    expect(cols).toHaveLength(3); // purchases: 2, sales: 1
+    expect(await num("select count(distinct purchase_group_id)::int as v from purchases")).toBe(await num("select count(*)::int as v from purchases"));
+  });
+
+  it("çok kalemli alış faturası cari borcunda TEK satır, belge no = fatura no", async () => {
+    await como(TENANT_A, async () => {
+      urun2 = (await q("insert into products (tenant_id, name, price, selling_price) values ($1, 'URUN-2', 7, 20) returning id", [TENANT_A]))[0].id as string;
+      const once = await num("select bakiye as v from cari_bakiyeleri where cari_id = $1", [ids.tedarikci]);
+      await q("select record_purchase_invoice($1, $2, $3::jsonb, current_date, ' ALF-001 ')", [
+        ids.wh, ids.tedarikci,
+        JSON.stringify([{ product_id: ids.prod, quantity: 10, price: 12.5 }, { product_id: urun2, quantity: 4, price: 30 }]),
+      ]);
+      // 10×12,5 + 4×30 = 245 → tedarikçi ALACAK
+      expect(await num("select bakiye as v from cari_bakiyeleri where cari_id = $1", [ids.tedarikci])).toBe(once - 245);
+      const r = await q("select * from cari_hareketler where cari_id = $1 and belge_no = 'ALF-001'", [ids.tedarikci]);
+      expect(r).toHaveLength(1);
+      expect(r[0].islem_turu).toBe("Alış");
+      expect(Number(r[0].alacak)).toBe(245);
+      expect(String(r[0].aciklama)).toContain("URUN-2 ×4");
+      expect(await num("select count(*)::int as v from purchases where invoice_no = 'ALF-001'")).toBe(2); // boşluklar kırpıldı
+    });
+  });
+
+  it("fatura no yoksa belge no grup kimliğinden türetilir", async () => {
+    await como(TENANT_A, async () => {
+      const g = (await q("select record_purchase_invoice($1, $2, $3::jsonb) as g", [ids.wh, ids.tedarikci, kalemler([1, 10])]))[0].g as string;
+      const r = await q("select belge_no from cari_hareketler where kaynak_id = $1", [g]);
+      expect(r[0].belge_no).toBe(g.slice(0, 8).toUpperCase());
+    });
+  });
+
+  it("alış faturası: tedarikçi zorunlu, kalem zorunlu, geçersiz miktar/fiyat reddedilir; hiçbir şey yazılmaz", async () => {
+    await como(TENANT_A, async () => {
+      const once = await num("select count(*)::int as v from purchases");
+      await expect(q("select record_purchase_invoice($1, null, $2::jsonb)", [ids.wh, kalemler([1, 10])])).rejects.toThrow(/tedarikçi/i);
+      await expect(q("select record_purchase_invoice($1, $2, '[]'::jsonb)", [ids.wh, ids.tedarikci])).rejects.toThrow(/kalemi yok/i);
+      await expect(q("select record_purchase_invoice($1, $2, $3::jsonb)", [ids.wh, ids.tedarikci, kalemler([0, 10])])).rejects.toThrow(/miktar/i);
+      await expect(q("select record_purchase_invoice($1, $2, $3::jsonb)", [ids.wh, ids.tedarikci, kalemler([1, -5])])).rejects.toThrow(/fiyat/i);
+      // ikinci kalem hatalıysa birinci kalem de yazılmamalı (tek transaction)
+      await expect(q("select record_purchase_invoice($1, $2, $3::jsonb)", [ids.wh, ids.tedarikci, kalemler([1, 10], [2, -1])])).rejects.toThrow(/fiyat/i);
+      expect(await num("select count(*)::int as v from purchases")).toBe(once);
+    });
+  });
+
+  it("başka tenant'ın carisiyle fatura yazılamaz", async () => {
+    await expect(como(TENANT_B, () => q("select record_purchase_invoice($1, $2, $3::jsonb)", [ids.wh, ids.musteri, kalemler([1, 10])]))).rejects.toThrow(/Cari hesap bulunamadı/);
+  });
+
+  it("satış faturası no'su cari hareketinde belge no olur; peşin tahsilat satırı da aynı no'yu taşır", async () => {
+    await como(TENANT_A, async () => {
+      const g = (await q("select record_sale($1, 'veresiye', $2::jsonb, $3) as g", [ids.wh, kalem(2, 100), ids.musteri]))[0].g as string;
+      await q("update sales set invoice_no = 'SF-2026-001' where sale_group_id = $1", [g]);
+      const r = await q("select islem_turu, belge_no, borc from cari_hareketler where kaynak_id = $1", [g]);
+      expect(r).toHaveLength(1); // veresiye: yalnız borç satırı
+      expect(r[0].belge_no).toBe("SF-2026-001");
+
+      const g2 = (await q("select record_sale($1, 'nakit', $2::jsonb, $3) as g", [ids.wh, kalem(1, 100), ids.musteri]))[0].g as string;
+      await q("update sales set invoice_no = 'SF-2026-002' where sale_group_id = $1", [g2]);
+      const r2 = await q("select islem_turu, belge_no from cari_hareketler where kaynak_id = $1 order by sira_no", [g2]);
+      expect(r2.map((x) => x.islem_turu)).toEqual(["Satış", "Peşin tahsilat"]);
+      expect(r2.every((x) => x.belge_no === "SF-2026-002")).toBe(true);
+    });
+  });
+
+  it("bakiye hesabı fatura sonrası tutarlı: devir + hareketler = son bakiye", async () => {
+    await como(TENANT_A, async () => {
+      const r = await q("select * from cari_ekstre($1, current_date, current_date) order by sira", [ids.tedarikci]);
+      const borc = r.slice(1).reduce((a, x) => a + Number(x.borc), 0);
+      const alacak = r.slice(1).reduce((a, x) => a + Number(x.alacak), 0);
+      expect(Number(r[r.length - 1].bakiye)).toBe(Number(r[0].borc) - Number(r[0].alacak) + borc - alacak);
+      expect(Number(r[r.length - 1].bakiye)).toBe(await num("select bakiye as v from cari_bakiyeleri where cari_id = $1", [ids.tedarikci]));
     });
   });
 });

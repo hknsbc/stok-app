@@ -145,7 +145,7 @@ function AnaSayfa() {
           labels={{
             totalCustomers: t.totalCustomers, stockValue: t.stockValue, monthlySales: t.monthlySales, licenseLabel: t.licenseLabel,
             menuCari: t.menuCari, customerDesc: t.customerDesc, menuStok: t.menuStok, stockDesc: t.stockDesc,
-            menuSatislar: t.menuSatislar, salesDesc: t.salesDesc, open: t.open,
+            menuSatislar: lang === "tr" ? "Satış Faturaları" : "Sales Invoices", salesDesc: lang === "tr" ? "Satış faturalarını girin ve takip edin" : "Enter and track sales invoices", open: t.open,
           }}
         />
       </DashboardLayout>
