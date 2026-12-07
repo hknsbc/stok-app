@@ -133,10 +133,11 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
   useEffect(() => {
     (async () => {
       const [u, c, d] = await Promise.all([
-        fetchAllRows<Urun>((f, t) => supabase.from("products").select("id, name, price, selling_price, barcode").order("name").order("id").range(f, t)),
+        fetchAllRows<Urun>((f, t) => supabase.from("products").select("*").order("name").order("id").range(f, t)),
         fetchAllRows<Cari>((f, t) => supabase.from("customers").select("id, name").order("name").order("id").range(f, t)),
         supabase.from("warehouses").select("id, name, is_default").order("name"),
       ]);
+      // "*": kolon listesi yazılırsa (örn. barcode) olmayan kolon sorguyu 400 ile düşürür ve ürün listesi boş kalır
       if (u.data) setUrunler(u.data);
       if (c.data) setCariler(c.data);
       if (d.data) {
@@ -147,6 +148,7 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
     })();
   }, []);
 
+  const barkodVar = useMemo(() => urunler.some((u) => u.barcode), [urunler]);
   const cariAd = useMemo(() => new Map(cariler.map((c) => [c.id, c.name])), [cariler]);
   const urunAd = useMemo(() => new Map(urunler.map((u) => [u.id, u.name])), [urunler]);
 
@@ -371,12 +373,12 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
               )}
             </div>
 
-            <div style={{ background: "#f9fafb", borderRadius: 10, padding: 12, marginBottom: 10, border: "1px dashed #c7d2fe" }}>
+            {barkodVar && <div style={{ background: "#f9fafb", borderRadius: 10, padding: 12, marginBottom: 10, border: "1px dashed #c7d2fe" }}>
               <input value={barkod} onChange={(e) => setBarkod(e.target.value)} onKeyDown={barkodEnter} autoComplete="off"
                 placeholder="🔖 Barkodu okutun ve Enter'a basın (ürün satıra eklenir)" aria-label="Barkod"
                 style={{ ...inputStyle, borderColor: "#6366f1" }} />
               {barkodMesaj && <p style={{ margin: "6px 0 0", fontSize: 12, fontWeight: 600, color: barkodMesaj.ok ? "#059669" : "#dc2626" }}>{barkodMesaj.ok ? "✓" : "✗"} {barkodMesaj.text}</p>}
-            </div>
+            </div>}
 
             <div className="table-scroll" style={{ border: "1px solid #e5e7eb", borderRadius: 8, overflow: "visible" }}>
               <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 640 }}>
