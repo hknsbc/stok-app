@@ -8,7 +8,7 @@ import {
   Alan, BosListe, HataKutusu, Modal, OnayModal,
   btnGhost, btnPrimary, btnSmall, inputStyle, kart, td, tdSag, th, thSag,
 } from "@/components/muhasebe/ui";
-import { ayBaslangici, aySonu, bugun, hataMesaji, paraFmt, parseTutar, r2, tarihFmt } from "@/lib/on-muhasebe";
+import { ayBaslangici, aySonu, bugun, hataMesaji, paraFmt, parseTutar, r2, tarihFmt, varsayilanDepoyuGaranti } from "@/lib/on-muhasebe";
 
 export type FaturaTuru = "alis" | "satis";
 
@@ -254,7 +254,6 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
     e.preventDefault();
     setFormHata(null);
     if (!fTarih) return setFormHata("Tarih zorunludur.");
-    if (!fDepo) return setFormHata("Depo seçiniz.");
     if (alis && !fCariId) return setFormHata("Alış faturası için tedarikçi (cari) seçiniz.");
     if (!alis && fOdeme === "veresiye" && !fCariId) return setFormHata("Veresiye satış için müşteri (cari) seçiniz.");
 
@@ -276,16 +275,20 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
     }
 
     setKaydediyor(true);
+    // Depo yoksa "Merkez Depo" otomatik oluşturulur
+    const depo = fDepo || (await varsayilanDepoyuGaranti()) || "";
+    if (!depo) { setKaydediyor(false); return setFormHata("Depo oluşturulamadı. Lütfen Depolar sayfasından bir depo ekleyin."); }
+    if (!fDepo) { setFDepo(depo); setDepolar([{ id: depo, name: "Merkez Depo", is_default: true }]); }
     const no = fNo.trim();
     let hataObj: { code?: string; message?: string } | null = null;
     if (alis) {
       const { error } = await supabase.rpc("record_purchase_invoice", {
-        p_warehouse: fDepo, p_customer: fCariId, p_items: items, p_date: fTarih, p_invoice_no: no || null, p_notes: fNot.trim() || null,
+        p_warehouse: depo, p_customer: fCariId, p_items: items, p_date: fTarih, p_invoice_no: no || null, p_notes: fNot.trim() || null,
       });
       hataObj = error;
     } else {
       const { data: grup, error } = await supabase.rpc("record_sale", {
-        p_warehouse: fDepo, p_payment_method: fOdeme, p_items: items, p_customer: fCariId || null, p_date: fTarih,
+        p_warehouse: depo, p_payment_method: fOdeme, p_items: items, p_customer: fCariId || null, p_date: fTarih,
         p_notes: fNot.trim() || null, p_reference: "satis_faturasi",
       });
       hataObj = error;
@@ -425,9 +428,9 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
               </Alan>
               <Alan etiket="Fatura tarihi *"><input type="date" value={fTarih} onChange={(e) => setFTarih(e.target.value)} style={inputStyle} required /></Alan>
               <Alan etiket="Fatura no"><input value={fNo} onChange={(e) => setFNo(e.target.value)} style={inputStyle} placeholder="Boşsa otomatik" /></Alan>
-              <Alan etiket="Depo *">
+              <Alan etiket={depolar.length ? "Depo *" : "Depo"}>
                 <select value={fDepo} onChange={(e) => setFDepo(e.target.value)} style={inputStyle}>
-                  <option value="">Seçiniz</option>
+                  <option value="">{depolar.length ? "Seçiniz" : "Merkez Depo (otomatik oluşturulur)"}</option>
                   {depolar.map((w) => <option key={w.id} value={w.id}>{w.name}{w.is_default ? " (varsayılan)" : ""}</option>)}
                 </select>
               </Alan>

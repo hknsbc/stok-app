@@ -62,3 +62,14 @@ export function hataMesaji(e: { code?: string; message?: string } | null | undef
 // ── Ortak tipler ───────────────────────────────────────────────────────────
 export type Cari = { id: string; name: string; type: "musteri" | "tedarikci" | "her_ikisi" };
 export type KasaHesap = { id: string; ad: string; tur: "kasa" | "banka" | "pos" };
+
+// Depo yoksa (yeni kaydolan hesaplarda depo açılmaz) "Merkez Depo"yu oluşturur; depo kimliğini döndürür.
+export async function varsayilanDepoyuGaranti(): Promise<string | null> {
+  const { data: mevcut } = await supabase.from("warehouses").select("id").order("is_default", { ascending: false }).limit(1);
+  if (mevcut?.[0]?.id) return mevcut[0].id as string;
+  const tenantId = await getTenantId();
+  if (!tenantId) return null;
+  const { data, error } = await supabase.from("warehouses")
+    .insert({ tenant_id: tenantId, name: "Merkez Depo", is_default: true }).select("id").single();
+  return error ? null : ((data?.id as string | undefined) ?? null);
+}

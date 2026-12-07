@@ -6,7 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { fetchAllRows } from "@/lib/fetch-all";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Alan, HataKutusu, btnGhost, btnPrimary, inputStyle, kart } from "@/components/muhasebe/ui";
-import { hataMesaji, paraFmt, parseTutar, r2 } from "@/lib/on-muhasebe";
+import { hataMesaji, paraFmt, parseTutar, r2, varsayilanDepoyuGaranti } from "@/lib/on-muhasebe";
 import { stokProductLimit } from "@/lib/plan-limits";
 
 type Depo = { id: string; name: string; is_default: boolean };
@@ -112,7 +112,9 @@ export default function StokForm({ id }: { id?: string }) {
       } else {
         const { data: profile } = await supabase.from("profiles").select("tenant_id, plan").eq("id", user.id).single();
         if (!profile?.tenant_id) return setHata("Tenant bulunamadı.");
-        if (!depoId) return setHata("Önce bir depo oluşturun (Depolar sayfası).");
+        // Depo yoksa "Merkez Depo" otomatik oluşturulur
+        const hedefDepoId = depoId || (await varsayilanDepoyuGaranti());
+        if (!hedefDepoId) return setHata("Depo oluşturulamadı. Lütfen Depolar sayfasından bir depo ekleyin.");
 
         const limit = stokProductLimit(profile.plan);
         if (limit !== null) {
@@ -128,9 +130,9 @@ export default function StokForm({ id }: { id?: string }) {
         if (error) return setHata(error.code === "23505" ? "Bu stok numarası başka bir üründe kullanılıyor." : hataMesaji(error));
 
         if (yeniUrun) {
-          await supabase.from("product_stock").insert({ tenant_id: profile.tenant_id, product_id: yeniUrun.id, warehouse_id: depoId, quantity: adetN });
+          await supabase.from("product_stock").insert({ tenant_id: profile.tenant_id, product_id: yeniUrun.id, warehouse_id: hedefDepoId, quantity: adetN });
           await supabase.from("stock_movements").insert({
-            tenant_id: profile.tenant_id, product_id: yeniUrun.id, warehouse_id: depoId, change_type: "ilk_giris",
+            tenant_id: profile.tenant_id, product_id: yeniUrun.id, warehouse_id: hedefDepoId, change_type: "ilk_giris",
             quantity_delta: adetN, previous_quantity: 0, new_quantity: adetN, reference_type: "urun_ekle", created_by: user.id,
           });
         }
@@ -177,7 +179,7 @@ export default function StokForm({ id }: { id?: string }) {
           </div>
           {kdvDahil !== null && <p style={{ fontSize: 13, color: "#059669", margin: "12px 0 0" }}>KDV dahil fiyat: <strong>{paraFmt(kdvDahil)}</strong></p>}
           {depolar.length === 0 && (
-            <p style={{ fontSize: 12, color: "#b45309", margin: "12px 0 0" }}>Henüz depo yok. Önce <Link href="/stok/depolar" style={{ color: "#4f46e5" }}>Depolar</Link> sayfasından bir depo oluşturun.</p>
+            <p style={{ fontSize: 12, color: "#6b7280", margin: "12px 0 0" }}>Henüz depo yok; ilk üründe <strong>Merkez Depo</strong> otomatik oluşturulur. Dilerseniz <Link href="/stok/depolar" style={{ color: "#4f46e5" }}>Depolar</Link> sayfasından yönetebilirsiniz.</p>
           )}
           <div style={{ display: "flex", gap: 8, marginTop: 18 }}>
             <button type="submit" disabled={kaydediyor} style={{ ...btnPrimary, flex: 1, opacity: kaydediyor ? 0.6 : 1 }}>{kaydediyor ? "Kaydediliyor…" : "Kaydet"}</button>
