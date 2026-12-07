@@ -361,7 +361,7 @@ describe("tenant izolasyonu (B kullanıcısı)", () => {
     });
   });
 
-  it("anon rolü hiçbir ön muhasebe tablosunu okuyamaz", async () => {
+  it("anon rolü hiçbir muhasebe tablosunu okuyamaz", async () => {
     await db.exec("set role anon");
     try {
       await expect(q("select * from tahsilatlar")).rejects.toThrow(/permission denied/i);

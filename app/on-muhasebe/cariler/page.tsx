@@ -52,7 +52,7 @@ export default function Cariler() {
   return (
     <DashboardLayout>
       <div>
-        <h1 style={{ fontSize: 28, fontWeight: "bold", margin: "0 0 16px" }}>Ön Muhasebe</h1>
+        <h1 style={{ fontSize: 28, fontWeight: "bold", margin: "0 0 16px" }}>Muhasebe</h1>
         <MuhasebeTabs />
         <HataKutusu mesaj={hata} />
 

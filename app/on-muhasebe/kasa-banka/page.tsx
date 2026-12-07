@@ -125,7 +125,7 @@ export default function KasaBanka() {
     <DashboardLayout>
       <div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16, flexWrap: "wrap", gap: 12 }}>
-          <h1 style={{ fontSize: 28, fontWeight: "bold", margin: 0 }}>Ön Muhasebe</h1>
+          <h1 style={{ fontSize: 28, fontWeight: "bold", margin: 0 }}>Muhasebe</h1>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <Link href="/stok/kasa" style={{ ...btnGhost, textDecoration: "none", display: "inline-block" }}>💰 Günlük Kasa Raporu</Link>
             <button onClick={yeniAc} style={btnPrimary}>+ Yeni Hesap</button>

@@ -208,7 +208,7 @@ function CariIslemIcerik({ tur }: { tur: Tur }) {
     <DashboardLayout>
       <div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16, flexWrap: "wrap", gap: 12 }}>
-          <h1 style={{ fontSize: 28, fontWeight: "bold", margin: 0 }}>Ön Muhasebe</h1>
+          <h1 style={{ fontSize: 28, fontWeight: "bold", margin: 0 }}>Muhasebe</h1>
           <button onClick={yeniAc} style={btnPrimary}>+ {cfg.yeni}</button>
         </div>
         <MuhasebeTabs />

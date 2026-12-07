@@ -328,7 +328,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                 style={{ ...navLinkStyle(muhasebeAktif), width: "100%", border: "none", cursor: "pointer", textAlign: "left", font: "inherit", fontSize: 14 }}
               >
                 <Calculator size={18} />
-                <span style={{ flex: 1 }}>Ön Muhasebe</span>
+                <span style={{ flex: 1 }}>Muhasebe</span>
                 <ChevronDown size={14} style={{ transition: "transform .2s", transform: (muhasebeAcik || muhasebeAktif) ? "rotate(180deg)" : "none" }} />
               </button>
               {(muhasebeAcik || muhasebeAktif) && (

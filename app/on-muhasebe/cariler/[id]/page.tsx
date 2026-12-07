@@ -51,7 +51,7 @@ export default function CariDetay() {
   return (
     <DashboardLayout>
       <div>
-        <h1 style={{ fontSize: 28, fontWeight: "bold", margin: "0 0 16px" }}>Ön Muhasebe</h1>
+        <h1 style={{ fontSize: 28, fontWeight: "bold", margin: "0 0 16px" }}>Muhasebe</h1>
         <MuhasebeTabs />
         <Link href="/on-muhasebe/cariler" style={{ color: "#4f46e5", fontSize: 13, textDecoration: "none" }}>← Cari hesaplara dön</Link>
         <HataKutusu mesaj={hata} />

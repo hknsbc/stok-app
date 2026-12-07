@@ -133,7 +133,7 @@ export default function StokHome(p: StokHomeProps) {
         })}
       </div>
 
-      {/* Ön muhasebe özeti */}
+      {/* Muhasebe özeti */}
       <MuhasebeKartlari />
 
       {/* Kısayollar */}

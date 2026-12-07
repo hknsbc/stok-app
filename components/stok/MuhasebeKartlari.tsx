@@ -77,8 +77,8 @@ export default function MuhasebeKartlari() {
   ];
 
   return (
-    <section aria-label="Ön muhasebe özeti" style={{ marginBottom: 28 }}>
-      <h2 style={{ fontSize: 16, fontWeight: 800, color: "#1E1B4B", margin: "0 0 12px" }}>Ön Muhasebe</h2>
+    <section aria-label="Muhasebe özeti" style={{ marginBottom: 28 }}>
+      <h2 style={{ fontSize: 16, fontWeight: 800, color: "#1E1B4B", margin: "0 0 12px" }}>Muhasebe</h2>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 14 }}>
         {kartlar.map((k) => {
           const Ikon = k.ikon;

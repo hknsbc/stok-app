@@ -187,7 +187,7 @@ export default function Giderler() {
     <DashboardLayout>
       <div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16, flexWrap: "wrap", gap: 12 }}>
-          <h1 style={{ fontSize: 28, fontWeight: "bold", margin: 0 }}>Ön Muhasebe</h1>
+          <h1 style={{ fontSize: 28, fontWeight: "bold", margin: 0 }}>Muhasebe</h1>
           <div style={{ display: "flex", gap: 8 }}>
             <button onClick={() => { setKatHata(null); setKatAcik(true); }} style={btnGhost}>Kategoriler</button>
             <button onClick={yeniAc} style={btnPrimary}>+ Yeni Gider</button>
