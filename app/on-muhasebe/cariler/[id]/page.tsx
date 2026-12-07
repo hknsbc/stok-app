@@ -10,7 +10,10 @@ import { BosListe, HataKutusu, MuhasebeTabs, btnGhost, btnPrimary, kart, td, tdS
 import { bakiyeKisa, durumMetni, TIP_ETIKET } from "@/lib/ekstre";
 import { hataMesaji, paraFmt, r2, tarihFmt } from "@/lib/on-muhasebe";
 
-type Cari = { id: string; name: string; type: string; phone: string | null; email: string | null; address: string | null };
+type Cari = {
+  id: string; name: string; type: string; phone: string | null; email: string | null; address: string | null;
+  company_name?: string | null; tax_office?: string | null; tax_number?: string | null; billing_address?: string | null;
+};
 type Hareket = {
   kaynak_tablo: string; kaynak_id: string; sira_no: number; tarih: string; islem_turu: string; belge_no: string | null;
   aciklama: string | null; borc: number; alacak: number; bakiye: number;
@@ -30,7 +33,7 @@ export default function CariDetay() {
   useEffect(() => {
     (async () => {
       const [c, h] = await Promise.all([
-        supabase.from("customers").select("id, name, type, phone, email, address").eq("id", id).single(),
+        supabase.from("customers").select("*").eq("id", id).single(),
         // Sıralama, cari_hareketler_bakiyeli içindeki yürüyen bakiye sırasıyla birebir aynıdır.
         fetchAllRows<Hareket>((f, t) => supabase.from("cari_hareketler_bakiyeli").select("*").eq("cari_id", id)
           .order("tarih").order("olusturma").order("kaynak_id").order("sira_no").range(f, t)),
@@ -65,6 +68,9 @@ export default function CariDetay() {
                   {TIP_ETIKET[cari.type] ?? cari.type}
                   {cari.phone ? ` · ${cari.phone}` : ""}{cari.email ? ` · ${cari.email}` : ""}
                   {cari.address ? <><br />{cari.address}</> : null}
+                  {cari.company_name ? <><br /><strong style={{ color: "#374151" }}>{cari.company_name}</strong></> : null}
+                  {(cari.tax_office || cari.tax_number) ? <><br />{[cari.tax_office && `V.D.: ${cari.tax_office}`, cari.tax_number && `Vergi No: ${cari.tax_number}`].filter(Boolean).join(" · ")}</> : null}
+                  {cari.billing_address ? <><br />Fatura adresi: {cari.billing_address}</> : null}
                 </div>
               </div>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-start" }}>

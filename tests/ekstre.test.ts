@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/supabase", () => ({ supabase: {} }));
 
-import { bakiyeKisa, bakiyeMetni, dosyaAdi, durumMetni, ekstreHtml, ekstreOzet, type Ekstre, type EkstreSatir } from "@/lib/ekstre";
+import { bakiyeKisa, bakiyeMetni, dosyaAdi, durumMetni, ekstreHtml, ekstreOzet, faturaSatirlari, type Ekstre, type EkstreSatir } from "@/lib/ekstre";
 
 // Spec senaryosu: müşteri — veresiye satış 1000, peşin satış 300 (+300 peşin tahsilat), kısmi tahsilat 400
 const satir = (sira: number, tarih: string, islem: string, borc: number, alacak: number, bakiye: number, ek: Partial<EkstreSatir> = {}): EkstreSatir =>
@@ -10,7 +10,8 @@ const satir = (sira: number, tarih: string, islem: string, borc: number, alacak:
 
 const musteri: Ekstre = {
   firma: "Örnek Ticaret Ltd. Şti.",
-  cari: { ad: "İbrahim Şahin & Oğulları <A.Ş.>", tip: "musteri", telefon: "0532 000 00 00", email: "i@ornek.com", adres: "Çankaya / Ankara" },
+  cari: { ad: "İbrahim Şahin & Oğulları <A.Ş.>", tip: "musteri", telefon: "0532 000 00 00", email: "i@ornek.com", adres: "Çankaya / Ankara",
+    firmaAdi: "Şahin Gıda San. ve Tic. A.Ş.", vergiDairesi: "Çankaya", vergiNo: "1234567890", faturaAdresi: "Atatürk Bulvarı No:12 Çankaya / Ankara" },
   bas: "2026-12-01", bit: "2026-12-31",
   satirlar: [
     satir(1, "2026-12-01", "Devir", 0, 0, 0, { aciklama: "Önceki dönemden devir" }),
@@ -110,6 +111,20 @@ describe("yazdırma HTML'i", () => {
     expect(html).toContain("700,00 ₺");
     expect(html).toContain("Dönem sonu bakiye");
     expect(html).toContain("600,00 ₺ Borçlu");
+  });
+
+  it("firma adı, vergi dairesi/no ve fatura adresi başlıkta yer alır", () => {
+    expect(html).toContain("Firma: Şahin Gıda San. ve Tic. A.Ş.");
+    expect(html).toContain("V.D.: Çankaya");
+    expect(html).toContain("Vergi No: 1234567890");
+    expect(html).toContain("Fatura adresi: Atatürk Bulvarı No:12 Çankaya / Ankara");
+  });
+
+  it("fatura bilgisi olmayan carinin ekstresinde boş satır çıkmaz", () => {
+    const bos = { ...musteri, cari: { ad: "Basit", tip: "musteri" } };
+    expect(faturaSatirlari(bos.cari)).toEqual([]);
+    expect(ekstreHtml(bos, "x")).not.toContain("Vergi No");
+    expect(faturaSatirlari({ ad: "A", tip: "musteri", vergiNo: "1234567890" })).toEqual(["Vergi No: 1234567890"]);
   });
 
   it("cari adındaki HTML özel karakterleri kaçırılır", () => {

@@ -369,3 +369,35 @@ describe("tenant izolasyonu (B kullanıcısı)", () => {
     } finally { await db.exec("reset role"); }
   });
 });
+
+describe("cari fatura bilgileri migration'ı", () => {
+  const FATURA = readFileSync(path.join(process.cwd(), "supabase/migrations/20261209_customers_invoice_info.sql"), "utf8");
+  const ekle = (vergiNo: string | null) => como(TENANT_A, () => q(
+    "insert into customers (tenant_id, name, company_name, tax_office, tax_number, billing_address) values ($1, 'F', 'Firma A.Ş.', 'Çankaya', $2, 'Adres') returning id",
+    [TENANT_A, vergiNo]));
+
+  it("kolonlar eklenir, tekrar çalıştırılabilir, mevcut kayıtlar bozulmaz", async () => {
+    const once = await num("select count(*)::int as v from customers");
+    await db.exec(FATURA);
+    await db.exec(FATURA);
+    expect(await num("select count(*)::int as v from customers")).toBe(once);
+    const cols = await q("select column_name from information_schema.columns where table_name = 'customers' and column_name in ('company_name','tax_office','tax_number','billing_address')");
+    expect(cols).toHaveLength(4);
+    expect(await num("select count(*)::int as v from customers where company_name is not null")).toBe(0);
+  });
+
+  it("vergi no 10 veya 11 haneli rakam olmalı, boş olabilir", async () => {
+    await expect(ekle("1234567890")).resolves.toHaveLength(1); // vergi no
+    await expect(ekle("12345678901")).resolves.toHaveLength(1); // TC kimlik no
+    await expect(ekle(null)).resolves.toHaveLength(1);
+    for (const kotu of ["123456789", "123456789012", "12345abcde", "1234 567890"]) {
+      await expect(ekle(kotu), kotu).rejects.toThrow(/check constraint/i);
+    }
+  });
+
+  it("başka tenant'ın cari fatura bilgisi görünmez (RLS)", async () => {
+    await como(TENANT_B, async () => {
+      expect(await num("select count(*)::int as v from customers where company_name = 'Firma A.Ş.'")).toBe(0);
+    });
+  });
+});

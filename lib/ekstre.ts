@@ -18,7 +18,21 @@ export type EkstreCari = {
   telefon?: string | null;
   email?: string | null;
   adres?: string | null;
+  firmaAdi?: string | null;
+  vergiDairesi?: string | null;
+  vergiNo?: string | null;
+  faturaAdresi?: string | null;
 };
+
+// Ekstre başlığındaki fatura bilgisi satırları (boş olanlar atlanır)
+export function faturaSatirlari(c: EkstreCari): string[] {
+  const vergi = [c.vergiDairesi && `V.D.: ${c.vergiDairesi}`, c.vergiNo && `Vergi No: ${c.vergiNo}`].filter(Boolean).join("  ·  ");
+  return [
+    c.firmaAdi ? `Firma: ${c.firmaAdi}` : "",
+    vergi,
+    c.faturaAdresi ? `Fatura adresi: ${c.faturaAdresi}` : "",
+  ].filter(Boolean);
+}
 
 export type Ekstre = {
   firma: string;
@@ -104,6 +118,7 @@ export function ekstreHtml(e: Ekstre, olusturma: string): string {
 <div class="kutu">
   <strong>${esc(e.cari.ad)}</strong> · ${esc(TIP_ETIKET[e.cari.tip] ?? e.cari.tip)}<br>
   ${e.cari.telefon ? `Tel: ${esc(e.cari.telefon)} ` : ""}${e.cari.email ? `· E-posta: ${esc(e.cari.email)}` : ""}${e.cari.adres ? `<br>Adres: ${esc(e.cari.adres)}` : ""}
+  ${faturaSatirlari(e.cari).map((l) => `<br>${esc(l)}`).join("")}
   <br>Dönem: ${tarihFmt(e.bas)} – ${tarihFmt(e.bit)}
 </div>
 <table>

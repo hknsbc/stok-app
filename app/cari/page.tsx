@@ -16,6 +16,10 @@ type Customer = {
   email: string;
   address: string;
   type: CustomerType;
+  company_name?: string | null;
+  tax_office?: string | null;
+  tax_number?: string | null;
+  billing_address?: string | null;
 };
 
 const TYPE_LABELS: Record<CustomerType, string> = {
@@ -40,6 +44,10 @@ export default function Cari() {
   const [email, setEmail] = useState("");
   const [address, setAddress] = useState("");
   const [type, setType] = useState<CustomerType>("musteri");
+  const [companyName, setCompanyName] = useState("");
+  const [taxOffice, setTaxOffice] = useState("");
+  const [taxNumber, setTaxNumber] = useState("");
+  const [billingAddress, setBillingAddress] = useState("");
 
   useEffect(() => {
     fetchCustomers();
@@ -55,6 +63,7 @@ export default function Cari() {
 
   const resetForm = () => {
     setName(""); setPhone(""); setEmail(""); setAddress(""); setType("musteri");
+    setCompanyName(""); setTaxOffice(""); setTaxNumber(""); setBillingAddress("");
     setEditing(null); setShowForm(false);
   };
 
@@ -66,14 +75,28 @@ export default function Cari() {
       .from("profiles").select("tenant_id").eq("id", user.id).single();
     if (!profile?.tenant_id) return;
 
-    if (editing) {
-      await supabase.from("customers")
-        .update({ name, phone, email, address, type })
-        .eq("id", editing.id);
-    } else {
-      await supabase.from("customers")
-        .insert({ name, phone, email, address, type, tenant_id: profile.tenant_id });
+    // Vergi no: yalnızca rakam, 10 hane (vergi no) veya 11 hane (TC kimlik no)
+    const vergiNo = taxNumber.replace(/\s/g, "");
+    if (vergiNo && !/^\d{10,11}$/.test(vergiNo)) {
+      alert("Vergi no 10 haneli (veya TC kimlik no 11 haneli) rakamlardan oluşmalıdır.");
+      return;
     }
+
+    // Fatura alanları boşsa ve kayıtta da yoksa hiç gönderilmez (kolonlar eklenmeden önce de kayıt çalışır)
+    const fatura = {
+      company_name: companyName.trim() || null,
+      tax_office: taxOffice.trim() || null,
+      tax_number: vergiNo || null,
+      billing_address: billingAddress.trim() || null,
+    };
+    const faturaVar = Object.values(fatura).some(Boolean)
+      || !!(editing && (editing.company_name || editing.tax_office || editing.tax_number || editing.billing_address));
+    const alanlar = { name, phone, email, address, type, ...(faturaVar ? fatura : {}) };
+
+    const { error } = editing
+      ? await supabase.from("customers").update(alanlar).eq("id", editing.id)
+      : await supabase.from("customers").insert({ ...alanlar, tenant_id: profile.tenant_id });
+    if (error) { alert(error.message); return; }
     fetchCustomers();
     resetForm();
   };
@@ -83,6 +106,8 @@ export default function Cari() {
     setName(c.name); setPhone(c.phone || "");
     setEmail(c.email || ""); setAddress(c.address || "");
     setType(c.type || "musteri");
+    setCompanyName(c.company_name || ""); setTaxOffice(c.tax_office || "");
+    setTaxNumber(c.tax_number || ""); setBillingAddress(c.billing_address || "");
     setShowForm(true);
   };
 
@@ -121,6 +146,18 @@ export default function Cari() {
               style={{ padding: 10, border: "1px solid #ccc", borderRadius: 6 }} />
             <input placeholder={t.address} value={address} onChange={(e) => setAddress(e.target.value)}
               style={{ padding: 10, border: "1px solid #ccc", borderRadius: 6 }} />
+            <div style={{ fontSize: 13, fontWeight: 700, color: "#444", marginTop: 6 }}>Fatura bilgileri</div>
+            <input placeholder="Firma adı (fatura unvanı)" value={companyName} onChange={(e) => setCompanyName(e.target.value)}
+              style={{ padding: 10, border: "1px solid #ccc", borderRadius: 6 }} />
+            <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+              <input placeholder="Vergi dairesi" value={taxOffice} onChange={(e) => setTaxOffice(e.target.value)}
+                style={{ padding: 10, border: "1px solid #ccc", borderRadius: 6, flex: "1 1 180px", minWidth: 0 }} />
+              <input placeholder="Vergi no / TC kimlik no" value={taxNumber} inputMode="numeric" maxLength={11}
+                onChange={(e) => setTaxNumber(e.target.value.replace(/[^\d]/g, ""))}
+                style={{ padding: 10, border: "1px solid #ccc", borderRadius: 6, flex: "1 1 180px", minWidth: 0 }} />
+            </div>
+            <textarea placeholder="Fatura adresi" value={billingAddress} onChange={(e) => setBillingAddress(e.target.value)} rows={2}
+              style={{ padding: 10, border: "1px solid #ccc", borderRadius: 6, resize: "vertical", fontFamily: "inherit", fontSize: "inherit" }} />
             <div style={{ display: "flex", gap: 12 }}>
               {(Object.keys(TYPE_LABELS) as CustomerType[]).map((tp) => (
                 <label key={tp} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, cursor: "pointer" }}>
@@ -141,7 +178,7 @@ export default function Cari() {
         )}
 
         <div className="table-scroll" style={{ background: "white", borderRadius: 12, boxShadow: "0 1px 4px rgba(0,0,0,0.08)" }}>
-        <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 480 }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 720 }}>
           <thead>
             <tr>
               <th style={{ borderBottom: "1px solid #eee", padding: 12, textAlign: "left" }}>{t.name}</th>
@@ -149,6 +186,7 @@ export default function Cari() {
               <th style={{ borderBottom: "1px solid #eee", padding: 12, textAlign: "left" }}>{t.phone}</th>
               <th style={{ borderBottom: "1px solid #eee", padding: 12, textAlign: "left" }}>{t.email}</th>
               <th style={{ borderBottom: "1px solid #eee", padding: 12, textAlign: "left" }}>{t.address}</th>
+              <th style={{ borderBottom: "1px solid #eee", padding: 12, textAlign: "left" }}>Fatura bilgisi</th>
               <th style={{ borderBottom: "1px solid #eee", padding: 12, textAlign: "left" }}>{t.actions}</th>
             </tr>
           </thead>
@@ -167,6 +205,11 @@ export default function Cari() {
                 <td style={{ padding: 12 }}>{c.phone}</td>
                 <td style={{ padding: 12 }}>{c.email}</td>
                 <td style={{ padding: 12 }}>{c.address}</td>
+                <td style={{ padding: 12, fontSize: 12, lineHeight: 1.5 }}>
+                  {c.company_name && <div style={{ fontWeight: 600 }}>{c.company_name}</div>}
+                  {(c.tax_office || c.tax_number) && <div style={{ color: "#6b7280" }}>{[c.tax_office, c.tax_number].filter(Boolean).join(" · ")}</div>}
+                  {c.billing_address && <div style={{ color: "#6b7280" }}>{c.billing_address}</div>}
+                </td>
                 <td style={{ padding: 12 }}>
                   {mode === "stok" && (
                     <Link href={`/on-muhasebe/cariler/${c.id}`} style={{ padding: "6px 12px", background: "#059669", color: "white", borderRadius: 6, textDecoration: "none", marginRight: 8, fontSize: 14 }}>Hesap</Link>
@@ -178,7 +221,7 @@ export default function Cari() {
             ))}
             {customers.length === 0 && (
               <tr>
-                <td colSpan={6}>
+                <td colSpan={7}>
                   <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10, padding: "52px 24px" }}>
                     <div style={{ width: 56, height: 56, borderRadius: "50%", background: "#f1f5f9", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 26 }}>👥</div>
                     <p style={{ fontSize: 15, fontWeight: 600, color: "#374151", margin: 0 }}>Henüz kayıt bulunmuyor.</p>

@@ -14,7 +14,7 @@ export async function ekstreGetir(cariId: string, bas: string, bit: string): Pro
 
   const [satirRes, cariRes, profRes] = await Promise.all([
     fetchAllRows<Ham>((f, t) => supabase.rpc("cari_ekstre", { p_cari: cariId, p_bas: bas, p_bit: bit }).range(f, t)),
-    supabase.from("customers").select("name, type, phone, email, address").eq("id", cariId).single(),
+    supabase.from("customers").select("*").eq("id", cariId).single(),
     supabase.from("profiles").select("company_name").eq("id", user.id).single(),
   ]);
   if (satirRes.error) return { ekstre: null, hata: satirRes.error.message };
@@ -32,6 +32,8 @@ export async function ekstreGetir(cariId: string, bas: string, bit: string): Pro
       cari: {
         ad: cariRes.data.name, tip: cariRes.data.type ?? "musteri",
         telefon: cariRes.data.phone, email: cariRes.data.email, adres: cariRes.data.address,
+        firmaAdi: cariRes.data.company_name, vergiDairesi: cariRes.data.tax_office,
+        vergiNo: cariRes.data.tax_number, faturaAdresi: cariRes.data.billing_address,
       },
       bas, bit, satirlar,
     },

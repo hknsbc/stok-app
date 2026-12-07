@@ -12,7 +12,8 @@ const satir = (sira: number, tarih: string, islem: string, borc: number, alacak:
 
 const ornek: Ekstre = {
   firma: "Şişli Güneş Ticaret Ltd. Şti.",
-  cari: { ad: "İbrahim Çağlar Öztürk", tip: "musteri", telefon: "0532 000 00 00", email: "ibrahim@ornek.com", adres: "Ğazi Mah. Üniversite Cd. No:5 Çankaya / Ankara" },
+  cari: { ad: "İbrahim Çağlar Öztürk", tip: "musteri", telefon: "0532 000 00 00", email: "ibrahim@ornek.com", adres: "Ğazi Mah. Üniversite Cd. No:5 Çankaya / Ankara",
+    firmaAdi: "Öztürk Ticaret Ltd. Şti.", vergiDairesi: "Çankaya", vergiNo: "1234567890", faturaAdresi: "Işık Sk. No:3 Çankaya / Ankara" },
   bas: "2026-12-01", bit: "2026-12-31",
   satirlar: [
     satir(1, "2026-12-01", "Devir", 1500, 0, 1500, { aciklama: "Önceki dönemden devir" }),
@@ -57,6 +58,8 @@ describe("Excel", () => {
     expect(ws.getCell("A2").value).toBe("CARİ HESAP EKSTRESİ");
     expect(String(ws.getCell("A3").value)).toContain("İbrahim Çağlar Öztürk");
     expect(ws.getCell("A5").value).toBe("Dönem: 01.12.2026 – 31.12.2026");
+    expect(ws.getCell("A7").value).toBe("Firma: Öztürk Ticaret Ltd. Şti. · V.D.: Çankaya  ·  Vergi No: 1234567890");
+    expect(ws.getCell("A8").value).toBe("Fatura adresi: Işık Sk. No:3 Çankaya / Ankara");
 
     expect([1, 2, 3, 4, 5, 6, 7, 8].map((c) => ws.getRow(9).getCell(c).value)).toEqual(
       ["Tarih", "İşlem", "Belge No", "Açıklama", "Borç", "Alacak", "Bakiye", "Durum"]);

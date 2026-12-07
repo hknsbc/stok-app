@@ -1,5 +1,5 @@
 // Tarayıcıda çalışır: PDF / Excel indirme ve yazdırma.
-import { bakiyeKisa, bakiyeMetni, dosyaAdi, ekstreHtml, ekstreOzet, TIP_ETIKET, type Ekstre } from "@/lib/ekstre";
+import { bakiyeKisa, bakiyeMetni, dosyaAdi, ekstreHtml, ekstreOzet, faturaSatirlari, TIP_ETIKET, type Ekstre } from "@/lib/ekstre";
 import { paraFmt, tarihFmt } from "@/lib/on-muhasebe";
 
 const bugunMetni = () => {
@@ -52,20 +52,22 @@ export async function pdfOlustur(e: Ekstre): Promise<import("jspdf").jsPDF> {
   doc.setFont("Roboto", "normal").setFontSize(8).setTextColor(100);
   doc.text(`Düzenleme: ${bugunMetni()}`, W - M, 23, { align: "right" });
 
-  // Cari bilgileri
-  doc.setDrawColor(200).roundedRect(M, 27, W - 2 * M, 24, 1.5, 1.5);
-  doc.setTextColor(17).setFont("Roboto", "bold").setFontSize(10);
-  doc.text(e.cari.ad, M + 3, 33);
-  doc.setFont("Roboto", "normal").setFontSize(8.5).setTextColor(60);
+  // Cari bilgileri (fatura bilgileri varsa kutu büyür)
   const satirlar = [
     `${TIP_ETIKET[e.cari.tip] ?? e.cari.tip}${e.cari.telefon ? `  ·  Tel: ${e.cari.telefon}` : ""}${e.cari.email ? `  ·  ${e.cari.email}` : ""}`,
     e.cari.adres ? `Adres: ${e.cari.adres}` : "",
+    ...faturaSatirlari(e.cari),
     `Dönem: ${tarihFmt(e.bas)} – ${tarihFmt(e.bit)}`,
   ].filter(Boolean);
+  const kutuYuksekligi = 9 + satirlar.length * 4.6;
+  doc.setDrawColor(200).roundedRect(M, 27, W - 2 * M, kutuYuksekligi, 1.5, 1.5);
+  doc.setTextColor(17).setFont("Roboto", "bold").setFontSize(10);
+  doc.text(e.cari.ad, M + 3, 33);
+  doc.setFont("Roboto", "normal").setFontSize(8.5).setTextColor(60);
   satirlar.forEach((t, i) => doc.text(doc.splitTextToSize(t, W - 2 * M - 6)[0], M + 3, 38.5 + i * 4.6));
 
   autoTable(doc, {
-    startY: 56,
+    startY: 27 + kutuYuksekligi + 5,
     margin: { left: M, right: M, bottom: 16 },
     head: [["Tarih", "İşlem", "Belge No", "Açıklama", "Borç", "Alacak", "Bakiye"]],
     body: e.satirlar.map((s) => [
@@ -155,6 +157,9 @@ export async function excelOlustur(e: Ekstre): Promise<ArrayBuffer> {
   ws.getCell("A4").value = [e.cari.telefon && `Tel: ${e.cari.telefon}`, e.cari.email, e.cari.adres].filter(Boolean).join(" · ");
   ws.getCell("A5").value = `Dönem: ${tarihFmt(e.bas)} – ${tarihFmt(e.bit)}`;
   ws.getCell("A6").value = `Düzenleme: ${bugunMetni()}`;
+  const fatura = faturaSatirlari(e.cari);
+  ws.getCell("A7").value = fatura.filter((l) => !l.startsWith("Fatura adresi")).join(" · ") || null;
+  ws.getCell("A8").value = fatura.find((l) => l.startsWith("Fatura adresi")) ?? null;
 
   const bas = 9;
   const head = ws.getRow(bas);
