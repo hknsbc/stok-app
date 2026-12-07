@@ -97,7 +97,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     { label: t.menuStok, path: "/stok", icon: Package },
     { label: t.menuAlislar, path: "/alislar", icon: Truck },
     { label: t.menuSatislar, path: "/satislar", icon: BarChart3 },
-    { label: t.menuYeniSatis, path: "/yeni-satis", icon: ShoppingCart },
+    ...(isStok ? [] : [{ label: t.menuYeniSatis, path: "/yeni-satis", icon: ShoppingCart }]),
     { label: t.menuRaporlar, path: "/raporlar", icon: FileText },
     { label: t.menuAbonelik, path: "/abonelik", icon: CreditCard },
   ];
@@ -300,7 +300,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
           )}
         </div>
         <nav className={isStok ? (playNavIntro ? "sp-nav-stagger" : "sp-nav-still") : undefined} style={{ flex: 1, padding: "12px 8px", overflowY: "auto" }}>
-          {menuItems.filter((item) => !(isStok && item.path === "/yeni-satis")).map((item) => {
+          {menuItems.map((item) => {
             const Icon = item.icon;
             const isActive = pathname === item.path;
             return (

@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { Users, Package, TrendingUp, BadgeCheck, ArrowRight, ShoppingCart, AlertTriangle } from "lucide-react";
+import { Users, Package, TrendingUp, BadgeCheck, ArrowRight, AlertTriangle } from "lucide-react";
 import WarehouseScene from "./WarehouseScene";
 import { Reveal, CountUp, SpotCard, ParticleField, SplitWords } from "./motion";
 import { greeting } from "./greeting";
@@ -20,7 +20,7 @@ export type StokHomeProps = {
   labels: {
     totalCustomers: string; stockValue: string; monthlySales: string; licenseLabel: string;
     menuCari: string; customerDesc: string; menuStok: string; stockDesc: string;
-    menuSatislar: string; salesDesc: string; open: string; newSale: string;
+    menuSatislar: string; salesDesc: string; open: string;
   };
 };
 
@@ -73,16 +73,9 @@ export default function StokHome(p: StokHomeProps) {
           <h1 style={{ fontSize: 34, fontWeight: 900, color: "white", letterSpacing: "-0.5px", lineHeight: 1.15, margin: "0 0 10px", wordBreak: "break-word" }}>
             {name ? <SplitWords text={name} delay={350} step={110} /> : null}
           </h1>
-          <p className="sp-enter" style={{ animationDelay: "0.7s", fontSize: 14, color: "rgba(255,255,255,0.65)", margin: "0 0 20px", maxWidth: 420, lineHeight: 1.6 }}>
-            {p.lang === "tr" ? "Deponuz hazır. Bugün de stoğunuz tam kontrolünüz altında." : "Your warehouse is ready. Your stock is under full control today."}
+          <p className="sp-enter" style={{ animationDelay: "0.7s", fontSize: 14, color: "rgba(255,255,255,0.65)", margin: 0, maxWidth: 420, lineHeight: 1.6 }}>
+            {p.lang === "tr" ? "Muhasebeniz, deponuz ve stoğunuz tam kontrolünüz altında." : "Your accounting, warehouse and stock are under your full control."}
           </p>
-          <Link href="/yeni-satis" className="sp-btn sp-enter" style={{
-            animationDelay: "0.85s", display: "inline-flex", alignItems: "center", gap: 8, padding: "12px 24px",
-            background: "linear-gradient(135deg,#6366F1,#8B5CF6)", color: "white", borderRadius: 12, textDecoration: "none",
-            fontSize: 14, fontWeight: 700, boxShadow: "0 8px 24px rgba(99,102,241,0.5)",
-          }}>
-            <ShoppingCart size={16} /> {L.newSale} <ArrowRight size={16} className="sp-arrow" />
-          </Link>
         </div>
 
         <div className="sp-hide-sm sp-enter" style={{ animationDelay: "0.4s", position: "relative", zIndex: 1, width: 340, flexShrink: 0 }}>

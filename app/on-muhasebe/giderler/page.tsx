@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { fetchAllRows } from "@/lib/fetch-all";
 import DashboardLayout from "@/components/DashboardLayout";
@@ -56,7 +56,9 @@ export default function Giderler() {
   const [katDuzen, setKatDuzen] = useState<{ id: string; ad: string } | null>(null);
   const [katSilinecek, setKatSilinecek] = useState<Kategori | null>(null);
 
+  const istekNo = useRef(0); // hızlı filtre değişiminde eski yanıt yenisini ezmesin
   const yukle = useCallback(async () => {
+    const no = ++istekNo.current;
     setYukleniyor(true);
     setHata(null);
     const { data, error } = await fetchAllRows<Gider>((f, t) => {
@@ -68,6 +70,7 @@ export default function Giderler() {
       if (fKategori) q = q.eq("kategori_id", fKategori);
       return q.order("tarih", { ascending: false }).order("created_at", { ascending: false }).order("id").range(f, t);
     });
+    if (no !== istekNo.current) return;
     if (error) setHata(hataMesaji(error)); else setSatirlar(data ?? []);
     setYukleniyor(false);
   }, [bas, bit, fKategori]);
@@ -265,7 +268,7 @@ export default function Giderler() {
               </Alan>
               <Alan etiket={`KDV oranı${kdvOnizleme > 0 ? ` (KDV: ${paraFmt(kdvOnizleme)})` : ""}`}>
                 <select value={form.kdv_orani} onChange={(e) => setForm({ ...form, kdv_orani: e.target.value })} style={inputStyle}>
-                  {KDV_ORANLARI.map((o) => <option key={o} value={o}>%{o}</option>)}
+                  {(KDV_ORANLARI.includes(form.kdv_orani) ? KDV_ORANLARI : [...KDV_ORANLARI, form.kdv_orani]).map((o) => <option key={o} value={o}>%{o}</option>)}
                 </select>
               </Alan>
               <Alan etiket="Cari (opsiyonel)" genis>

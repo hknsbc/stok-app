@@ -1,6 +1,8 @@
 "use client";
 import { fetchAllRows } from "@/lib/fetch-all";
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useMode } from "@/lib/ModeContext";
 import { supabase } from "@/lib/supabase";
 import DashboardLayout from "@/components/DashboardLayout";
 import { useLang } from "@/lib/LangContext";
@@ -23,7 +25,7 @@ type OdemeYontemi = "nakit" | "banka" | "kredi_kart" | "veresiye";
 type CariOption = { id: string; name: string };
 type Warehouse = { id: string; name: string; is_default: boolean };
 
-export default function YeniSatis() {
+function YeniSatis() {
   const { t } = useLang();
   const [products, setProducts] = useState<Product[]>([]);
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -402,4 +404,15 @@ export default function YeniSatis() {
       </div>
     </DashboardLayout>
   );
+}
+
+// Stok panelinde "Yeni Satış" ekranı kaldırıldı: satışlar Satışlar sayfasından girilir.
+export default function YeniSatisSayfasi() {
+  const { mode } = useMode();
+  const router = useRouter();
+  useEffect(() => {
+    if (mode === "stok") router.replace("/satislar");
+  }, [mode, router]);
+  if (mode === "stok") return null;
+  return <YeniSatis />;
 }

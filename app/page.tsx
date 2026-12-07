@@ -142,7 +142,7 @@ function AnaSayfa() {
           labels={{
             totalCustomers: t.totalCustomers, stockValue: t.stockValue, monthlySales: t.monthlySales, licenseLabel: t.licenseLabel,
             menuCari: t.menuCari, customerDesc: t.customerDesc, menuStok: t.menuStok, stockDesc: t.stockDesc,
-            menuSatislar: t.menuSatislar, salesDesc: t.salesDesc, open: t.open, newSale: t.menuYeniSatis,
+            menuSatislar: t.menuSatislar, salesDesc: t.salesDesc, open: t.open,
           }}
         />
       </DashboardLayout>

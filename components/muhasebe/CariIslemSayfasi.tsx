@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
@@ -85,7 +85,9 @@ function CariIslemIcerik({ tur }: { tur: Tur }) {
   const [silinecek, setSilinecek] = useState<Satir | null>(null);
   const [siliniyor, setSiliniyor] = useState(false);
 
+  const istekNo = useRef(0); // hızlı filtre değişiminde eski yanıt yenisini ezmesin
   const yukle = useCallback(async () => {
+    const no = ++istekNo.current;
     setYukleniyor(true);
     setHata(null);
     const { data, error } = await fetchAllRows<Satir>((f, t) => {
@@ -98,6 +100,7 @@ function CariIslemIcerik({ tur }: { tur: Tur }) {
       if (fYontem) q = q.eq("odeme_yontemi", fYontem);
       return q.order("tarih", { ascending: false }).order("created_at", { ascending: false }).order("id").range(f, t);
     });
+    if (no !== istekNo.current) return;
     if (error) setHata(hataMesaji(error)); else setSatirlar(data ?? []);
     setYukleniyor(false);
   }, [cfg.tablo, bas, bit, fCari, fYontem]);
