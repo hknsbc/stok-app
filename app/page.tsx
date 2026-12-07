@@ -87,9 +87,11 @@ function AnaSayfa() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
 
+      // "*": veritabanında olmayan bir kolon (örn. subscription_status) istenirse sorgu 400 döner
+      // ve firma adı/istatistikler hiç yüklenmez; mevcut kolonları getirmek bunu önler.
       const { data: profile } = await supabase
         .from("profiles")
-        .select("subscription_status, plan, company_name, tenant_id")
+        .select("*")
         .eq("id", user.id)
         .single();
 
