@@ -13,6 +13,7 @@ type SaleRow = {
   quantity: number;
   price: number;
   total: number;
+  vat_amount?: number | null;
   cost: number;
   notes: string | null;
   payment_method: "nakit" | "banka" | "kredi_kart" | "veresiye" | null;
@@ -64,7 +65,8 @@ export default function Kasa() {
   const krediSatislar = satislar.filter((s) => resolveOdeme(s) === "kredi_kart");
   const digerSatislar = satislar.filter((s) => resolveOdeme(s) === "diger");
 
-  const toplam = (rows: SaleRow[]) => rows.reduce((a, r) => a + Number(r.total || 0), 0);
+  // Kasa raporu tahsil edilen tutarı gösterir: KDV dahil (total + vat_amount)
+  const toplam = (rows: SaleRow[]) => rows.reduce((a, r) => a + Number(r.total || 0) + Number(r.vat_amount || 0), 0);
   const adet = (rows: SaleRow[]) => rows.reduce((a, r) => a + Number(r.quantity || 0), 0);
 
   const genelCiro = toplam(satislar);
@@ -158,7 +160,7 @@ export default function Kasa() {
                               {new Date(s.created_at).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })} · {s.quantity} adet · {icon}
                             </div>
                           </div>
-                          <span style={{ fontSize: 14, fontWeight: 600, color: COLOR }}>₺{Number(s.total).toFixed(2)}</span>
+                          <span style={{ fontSize: 14, fontWeight: 600, color: COLOR }}>₺{(Number(s.total) + Number(s.vat_amount || 0)).toFixed(2)}</span>
                         </div>
                       );
                     })}

@@ -66,6 +66,7 @@ const STUB = `
 const MIGRATION = readFileSync(path.join(process.cwd(), "supabase/migrations/20261207_on_muhasebe.sql"), "utf8");
 const FATURALAR = readFileSync(path.join(process.cwd(), "supabase/migrations/20261210_invoices.sql"), "utf8");
 const OTOMASYON = readFileSync(path.join(process.cwd(), "supabase/migrations/20261211_invoice_accounting.sql"), "utf8");
+const KDV = readFileSync(path.join(process.cwd(), "supabase/migrations/20261212_invoice_vat.sql"), "utf8");
 
 beforeAll(async () => {
   db = new PGlite();
@@ -74,6 +75,7 @@ beforeAll(async () => {
   await db.exec(MIGRATION);
   await db.exec(FATURALAR);
   await db.exec(OTOMASYON);
+  await db.exec(KDV);
 
   await como(TENANT_A, async () => {
     ids.wh = (await q("insert into warehouses (tenant_id, name) values ($1, 'D') returning id", [TENANT_A]))[0].id as string;
@@ -111,6 +113,8 @@ describe("migration", () => {
     await db.exec(FATURALAR);
     await db.exec(OTOMASYON);
     await db.exec(OTOMASYON);
+    await db.exec(KDV);
+    await db.exec(KDV);
     expect(await como(TENANT_A, () => bakiye(ids.musteri))).toBe(once);
   });
 
@@ -575,6 +579,92 @@ describe("fatura → stok ve muhasebe otomasyonu (20261211)", () => {
     await como(TENANT_A, async () => {
       const r = (await q("select acilis_bakiyesi, toplam_giris, toplam_cikis, bakiye from kasa_bakiyeleri where kasa_banka_id = $1", [ids.kasa]))[0];
       expect(Number(r.bakiye)).toBe(Number(r.acilis_bakiyesi) + Number(r.toplam_giris) - Number(r.toplam_cikis));
+    });
+  });
+});
+
+describe("fatura KDV hesabı (20261212)", () => {
+  const sat = (odeme: string, items: unknown[], cari: string | null = ids.musteri) =>
+    q("select record_sale($1, $2, $3::jsonb, $4) as g", [ids.wh, odeme, JSON.stringify(items), cari]).then((r) => r[0].g as string);
+
+  it("kolonlar eklenir; KDV verilmeyen kalem %0 sayılır (eski davranış)", async () => {
+    const cols = await q("select column_name from information_schema.columns where table_name in ('sales','purchases') and column_name in ('vat_rate','vat_amount')");
+    expect(cols).toHaveLength(4);
+    await como(TENANT_A, async () => {
+      const g = await sat("veresiye", [{ product_id: ids.prod, quantity: 1, price: 100 }]);
+      const r = (await q("select total, vat_rate, vat_amount from sales where sale_group_id = $1", [g]))[0];
+      expect([Number(r.total), Number(r.vat_rate), Number(r.vat_amount)]).toEqual([100, 0, 0]);
+    });
+  });
+
+  it("satış faturası: matrah KDV hariç saklanır, KDV ayrı, cari borcu KDV DAHİL", async () => {
+    await como(TENANT_A, async () => {
+      const once = await bakiye(ids.musteri);
+      const g = await sat("veresiye", [{ product_id: ids.prod, quantity: 2, price: 100, vat_rate: 20 }]);
+      const r = (await q("select total, vat_rate, vat_amount from sales where sale_group_id = $1", [g]))[0];
+      expect([Number(r.total), Number(r.vat_rate), Number(r.vat_amount)]).toEqual([200, 20, 40]);
+      expect(await bakiye(ids.musteri)).toBe(once + 240);
+      const h = (await q("select borc from cari_hareketler where kaynak_id = $1", [g]))[0];
+      expect(Number(h.borc)).toBe(240);
+    });
+  });
+
+  it("çok kalemli, farklı oranlı fatura: satır KDV'leri yuvarlanıp toplanır", async () => {
+    await como(TENANT_A, async () => {
+      const p2 = (await q("insert into products (tenant_id, name) values ($1, 'KDV-2') returning id", [TENANT_A]))[0].id as string;
+      const g = await sat("veresiye", [
+        { product_id: ids.prod, quantity: 3, price: 33.33, vat_rate: 20 }, // 99,99 → KDV 20,00 (19,998)
+        { product_id: p2, quantity: 1, price: 10, vat_rate: 10 }, // 10,00 → KDV 1,00
+      ]);
+      const t = (await q("select sum(total) as m, sum(vat_amount) as k from sales where sale_group_id = $1", [g]))[0];
+      expect([Number(t.m), Number(t.k)]).toEqual([109.99, 21]);
+      expect(Number((await q("select borc from cari_hareketler where kaynak_id = $1", [g]))[0].borc)).toBe(130.99);
+    });
+  });
+
+  it("peşin satış KDV dahil tutarla kasaya girer; cari net 0", async () => {
+    await como(TENANT_A, async () => {
+      const kasaOnce = await kasaBakiye();
+      const cariOnce = await bakiye(ids.musteri);
+      const g = await sat("nakit", [{ product_id: ids.prod, quantity: 2, price: 100, vat_rate: 20 }]);
+      await q("update sales set kasa_banka_id = $2 where sale_group_id = $1", [g, ids.kasa]);
+      expect(await kasaBakiye()).toBe(kasaOnce + 240);
+      expect(await bakiye(ids.musteri)).toBe(cariOnce);
+      const h = await q("select islem_turu, borc, alacak from cari_hareketler where kaynak_id = $1 order by sira_no", [g]);
+      expect(h.map((x) => [x.islem_turu, Number(x.borc), Number(x.alacak)])).toEqual([["Satış", 240, 0], ["Peşin tahsilat", 0, 240]]);
+    });
+  });
+
+  it("alış faturası: tedarikçiye KDV DAHİL alacak yazılır, ürün alış fiyatı KDV HARİÇ kalır", async () => {
+    await como(TENANT_A, async () => {
+      const p3 = (await q("insert into products (tenant_id, name, price) values ($1, 'ALIS-KDV', 1) returning id", [TENANT_A]))[0].id as string;
+      const once = await bakiye(ids.tedarikci);
+      const g = (await q("select record_purchase_invoice($1, $2, $3::jsonb) as g", [ids.wh, ids.tedarikci, JSON.stringify([{ product_id: p3, quantity: 10, price: 50, vat_rate: 20 }])]))[0].g as string;
+      expect(await bakiye(ids.tedarikci)).toBe(once - 600); // 500 + 100 KDV
+      const r = (await q("select total, vat_amount from purchases where purchase_group_id = $1", [g]))[0];
+      expect([Number(r.total), Number(r.vat_amount)]).toEqual([500, 100]);
+      expect(await num("select price as v from products where id = $1", [p3])).toBe(50);
+      expect(Number((await q("select alacak from cari_hareketler where kaynak_id = $1", [g]))[0].alacak)).toBe(600);
+    });
+  });
+
+  it("geçersiz KDV oranı reddedilir ve hiçbir şey yazılmaz (stok dahil tek transaction)", async () => {
+    await como(TENANT_A, async () => {
+      const once = await num("select count(*)::int as v from sales");
+      await expect(sat("veresiye", [{ product_id: ids.prod, quantity: 1, price: 10, vat_rate: -1 }])).rejects.toThrow(/KDV/);
+      await expect(sat("veresiye", [{ product_id: ids.prod, quantity: 1, price: 10, vat_rate: 101 }])).rejects.toThrow(/KDV/);
+      expect(await num("select count(*)::int as v from sales")).toBe(once);
+      await expect(q("select record_purchase_invoice($1, $2, $3::jsonb)", [ids.wh, ids.tedarikci, JSON.stringify([{ product_id: ids.prod, quantity: 1, price: 10, vat_rate: 200 }])])).rejects.toThrow(/KDV/);
+    });
+  });
+
+  it("ekstre KDV dahil tutarları taşır ve devir + hareketler = son bakiye", async () => {
+    await como(TENANT_A, async () => {
+      const r = await q("select * from cari_ekstre($1, current_date, current_date) order by sira", [ids.musteri]);
+      const borc = r.slice(1).reduce((a, x) => a + Number(x.borc), 0);
+      const alacak = r.slice(1).reduce((a, x) => a + Number(x.alacak), 0);
+      expect(Number(r[r.length - 1].bakiye)).toBeCloseTo(Number(r[0].borc) - Number(r[0].alacak) + borc - alacak, 2);
+      expect(Number(r[r.length - 1].bakiye)).toBeCloseTo(await bakiye(ids.musteri), 2);
     });
   });
 });

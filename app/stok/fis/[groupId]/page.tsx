@@ -9,6 +9,8 @@ type SaleLine = {
   quantity: number;
   price: number;
   total: number;
+  vat_rate?: number | null;
+  vat_amount?: number | null;
   date: string;
   payment_method: "nakit" | "banka" | "kredi_kart" | "veresiye" | null;
   notes: string | null;
@@ -47,7 +49,10 @@ export default function FisPage({ params }: { params: Promise<{ groupId: string 
     fetchData();
   }, [groupId]);
 
-  const total = lines.reduce((a, l) => a + Number(l.total || 0), 0);
+  // total = KDV hariç matrah; fişteki genel toplam KDV dahildir
+  const matrah = lines.reduce((a, l) => a + Number(l.total || 0), 0);
+  const kdvToplam = lines.reduce((a, l) => a + Number(l.vat_amount || 0), 0);
+  const total = matrah + kdvToplam;
   const paymentLabel = (pm: SaleLine["payment_method"]) =>
     pm === "nakit" ? "Nakit" : pm === "banka" ? "Banka" : pm === "kredi_kart" ? "Kredi Kartı" : pm === "veresiye" ? "Veresiye" : "—";
 
@@ -91,11 +96,23 @@ export default function FisPage({ params }: { params: Promise<{ groupId: string 
           {lines.map((l) => (
             <div key={l.id} style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 6 }}>
               <span style={{ flex: 1 }}>{productMap[l.product_id] ?? "Ürün"} x{l.quantity}</span>
-              <span>{Number(l.total).toFixed(2)} TL</span>
+              <span>{(Number(l.total) + Number(l.vat_amount || 0)).toFixed(2)} TL</span>
             </div>
           ))}
         </div>
 
+        {kdvToplam > 0 && (
+          <>
+            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#555", marginBottom: 4 }}>
+              <span>Ara Toplam (KDV hariç)</span>
+              <span>{matrah.toFixed(2)} TL</span>
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#555", marginBottom: 8 }}>
+              <span>KDV</span>
+              <span>{kdvToplam.toFixed(2)} TL</span>
+            </div>
+          </>
+        )}
         <div style={{ display: "flex", justifyContent: "space-between", fontSize: 15, fontWeight: "bold", marginBottom: 8 }}>
           <span>TOPLAM</span>
           <span>{total.toFixed(2)} TL</span>

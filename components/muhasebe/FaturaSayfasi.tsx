@@ -34,19 +34,21 @@ const odemeEtiket = (v: string | null | undefined) => ODEME.find((o) => o.v === 
 // Peşin ödeme türüne uygun hesap türü: nakit → kasa, banka → banka, kredi kartı → pos
 const HESAP_TURU: Record<string, string> = { nakit: "kasa", banka: "banka", kredi_kart: "pos" };
 
-type Urun = { id: string; stock_no?: string | null; name: string; price: number; selling_price: number; stock?: number | null };
+type Urun = { id: string; stock_no?: string | null; name: string; price: number; selling_price: number; stock?: number | null; vat_rate?: number | null };
 type Cari = { id: string; name: string };
 type Depo = { id: string; name: string; is_default: boolean };
 type Kasa = { id: string; ad: string; tur: string };
 type Satir = {
   id: string; product_id: string | null; customer_id: string | null; quantity: number; price: number; total: number;
   date: string; notes: string | null; invoice_no?: string | null; payment_method?: string | null; created_at: string;
+  vat_rate?: number | null; vat_amount?: number | null;
 };
 type Fatura = {
   grup: string; tarih: string; cariId: string | null; faturaNo: string; odeme: string | null; notlar: string | null;
-  satirlar: Satir[]; toplam: number; odenen: number; kalan: number; olusturma: string;
+  satirlar: Satir[]; matrah: number; kdv: number; toplam: number; odenen: number; kalan: number; olusturma: string;
 };
-type Kalem = { key: number; urun: Urun | null; arama: string; qty: string; fiyat: string };
+type Kalem = { key: number; urun: Urun | null; arama: string; qty: string; fiyat: string; kdv: string };
+const KDV_ORANLARI = ["0", "1", "10", "20"];
 
 const virgul = (n: number) => String(n).replace(".", ",");
 const durumOf = (f: Fatura) => (f.kalan <= 0 ? "Ödendi" : f.odenen > 0 ? "Kısmi" : "Açık");
@@ -192,11 +194,13 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
       let f = m.get(g);
       if (!f) {
         f = { grup: g, tarih: s.date, cariId: s.customer_id, faturaNo: s.invoice_no?.trim() || g.slice(0, 8).toUpperCase(),
-          odeme: s.payment_method ?? null, notlar: s.notes, satirlar: [], toplam: 0, odenen: 0, kalan: 0, olusturma: s.created_at };
+          odeme: s.payment_method ?? null, notlar: s.notes, satirlar: [], matrah: 0, kdv: 0, toplam: 0, odenen: 0, kalan: 0, olusturma: s.created_at };
         m.set(g, f);
       }
       f.satirlar.push(s);
-      f.toplam = r2(f.toplam + Number(s.total));
+      f.matrah = r2(f.matrah + Number(s.total));
+      f.kdv = r2(f.kdv + Number(s.vat_amount ?? 0));
+      f.toplam = r2(f.matrah + f.kdv); // KDV dahil: müşteriden tahsil / tedarikçiye ödenecek tutar
     }
     for (const f of m.values()) {
       const pesin = !alis && f.odeme !== "veresiye"; // peşin satış satış anında tahsil edilmiş sayılır
@@ -213,13 +217,15 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
   }, [faturalar, ara, cariAd]);
 
   const toplamlar = useMemo(() => ({
+    matrah: r2(gorunen.reduce((a, f) => a + f.matrah, 0)),
+    kdv: r2(gorunen.reduce((a, f) => a + f.kdv, 0)),
     toplam: r2(gorunen.reduce((a, f) => a + f.toplam, 0)),
     odenen: r2(gorunen.reduce((a, f) => a + f.odenen, 0)),
     kalan: r2(gorunen.reduce((a, f) => a + f.kalan, 0)),
   }), [gorunen]);
 
   // ── Yeni fatura formu ────────────────────────────────────────────────────
-  const yeniKalem = (): Kalem => ({ key: keyRef.current++, urun: null, arama: "", qty: "1", fiyat: "" });
+  const yeniKalem = (): Kalem => ({ key: keyRef.current++, urun: null, arama: "", qty: "1", fiyat: "", kdv: "20" });
   const varsayilanFiyat = (u: Urun) => (alis ? Number(u.price) : Number(u.selling_price) || Number(u.price));
 
   const varsayilanKasa = (odeme: string) => {
@@ -241,14 +247,24 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
     setKalemler((k) => k.map((x) => (x.key === key ? { ...x, ...yama } : x)));
 
   const urunSec = (key: number, u: Urun) =>
-    kalemGuncelle(key, { urun: u, arama: u.name, fiyat: virgul(varsayilanFiyat(u)) });
+    kalemGuncelle(key, { urun: u, arama: u.name, fiyat: virgul(varsayilanFiyat(u)), kdv: String(Number(u.vat_rate ?? 20)) });
 
-  const kalemToplam = (k: Kalem) => {
+  // Satır: matrah (KDV hariç) = adet × birim fiyat; KDV = matrah × oran; satır toplamı KDV dahildir
+  const kalemMatrah = (k: Kalem) => {
     const q = Number(k.qty);
     const f = parseTutar(k.fiyat);
     return Number.isInteger(q) && q > 0 && f >= 0 ? r2(q * f) : 0;
   };
-  const formToplam = useMemo(() => r2(kalemler.reduce((a, k) => a + kalemToplam(k), 0)), [kalemler]);
+  const kalemKdv = (k: Kalem) => r2((kalemMatrah(k) * (Number(k.kdv) || 0)) / 100);
+  const kalemToplam = (k: Kalem) => r2(kalemMatrah(k) + kalemKdv(k));
+  const formMatrah = useMemo(() => r2(kalemler.reduce((a, k) => a + kalemMatrah(k), 0)), [kalemler]);
+  const formKdv = useMemo(() => r2(kalemler.reduce((a, k) => a + kalemKdv(k), 0)), [kalemler]);
+  const formToplam = r2(formMatrah + formKdv);
+  const kdvDagilimi = useMemo(() => {
+    const m = new Map<number, number>();
+    for (const k of kalemler) { const o = Number(k.kdv) || 0; m.set(o, r2((m.get(o) ?? 0) + kalemKdv(k))); }
+    return [...m.entries()].filter(([, t]) => t > 0).sort((a, b) => a[0] - b[0]);
+  }, [kalemler]);
 
   const kaydet = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -268,10 +284,12 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
       if (!Number.isInteger(q) || q <= 0) return setFormHata(`${no}. satır: miktar sıfırdan büyük tam sayı olmalıdır.`);
       const f = parseTutar(k.fiyat);
       if (!(f > 0)) return setFormHata(`${no}. satır: birim fiyat sıfırdan büyük olmalıdır (örn. 1.234,56).`);
+      const kdvOrani = Number(k.kdv);
+      if (!(kdvOrani >= 0 && kdvOrani <= 100)) return setFormHata(`${no}. satır: KDV oranı 0 ile 100 arasında olmalıdır.`);
       toplamAdet += q;
       items.push(alis
-        ? { product_id: k.urun.id, quantity: q, price: r2(f) }
-        : { product_id: k.urun.id, quantity: q, price: r2(f), cost: Number(k.urun.price) || 0 });
+        ? { product_id: k.urun.id, quantity: q, price: r2(f), vat_rate: kdvOrani }
+        : { product_id: k.urun.id, quantity: q, price: r2(f), cost: Number(k.urun.price) || 0, vat_rate: kdvOrani });
     }
 
     setKaydediyor(true);
@@ -305,8 +323,8 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
     if (hataObj) return setFormHata(hataMesaji(hataObj));
     setFormAcik(false);
     setBasari(alis
-      ? `Alış faturası kaydedildi. ${dolu.length} kalem, toplam ${toplamAdet} adet stoğa girdi; tedarikçi cari hesabına işlendi.`
-      : `Satış faturası kaydedildi. ${dolu.length} kalem, toplam ${toplamAdet} adet stoktan düşüldü; ${fOdeme === "veresiye" ? "müşteri cari hesabına işlendi." : fKasa ? "tutar seçilen kasa/banka hesabına işlendi." : "ödeme peşin olarak kaydedildi."}`);
+      ? `Alış faturası kaydedildi. ${dolu.length} kalem, toplam ${toplamAdet} adet stoğa girdi; tedarikçiye ödenecek tutar ${paraFmt(formToplam)} (KDV dahil) cari hesabına işlendi.`
+      : `Satış faturası kaydedildi. ${dolu.length} kalem, toplam ${toplamAdet} adet stoktan düşüldü; ${fOdeme === "veresiye" ? `müşteriden tahsil edilecek ${paraFmt(formToplam)} (KDV dahil) cari hesabına işlendi.` : fKasa ? `${paraFmt(formToplam)} (KDV dahil) seçilen kasa/banka hesabına işlendi.` : "ödeme peşin olarak kaydedildi."}`);
     setTimeout(() => setBasari(null), 9000);
     yukle(); urunleriYukle(); odemeleriYukle();
   };
@@ -323,7 +341,7 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
   const odemeLink = (f: Fatura) =>
     `/on-muhasebe/${cfg.odemeSayfa}?yeni=1&cari=${f.cariId}&baglanti=${f.grup}&tutar=${f.kalan}`;
 
-  const kolon = alis ? 9 : 10;
+  const kolon = alis ? 11 : 12;
 
   return (
     <DashboardLayout>
@@ -354,12 +372,12 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
         <HataKutusu mesaj={hata} />
 
         <div className="table-scroll" style={kart}>
-          <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 940 }}>
+          <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 1240 }}>
             <thead>
               <tr>
                 <th style={th}>Tarih</th><th style={th}>Fatura no</th><th style={th}>{cfg.cari}</th><th style={th}>Kalemler</th>
                 {!alis && <th style={th}>Ödeme</th>}
-                <th style={thSag}>Toplam</th><th style={thSag}>{alis ? "Ödenen" : "Tahsil"}</th><th style={thSag}>Kalan</th>
+                <th style={thSag}>Matrah</th><th style={thSag}>KDV</th><th style={thSag}>Genel toplam</th><th style={thSag}>{alis ? "Ödenen" : "Tahsil"}</th><th style={thSag}>Kalan</th>
                 <th style={th}>Durum</th><th style={th}>İşlem</th>
               </tr>
             </thead>
@@ -378,6 +396,8 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
                       {f.satirlar.map((s) => `${urunAd.get(s.product_id ?? "") ?? "Ürün"} ×${s.quantity}`).join(", ")}
                     </td>
                     {!alis && <td style={td}>{odemeEtiket(f.odeme)}</td>}
+                    <td style={tdSag}>{paraFmt(f.matrah)}</td>
+                    <td style={tdSag}>{paraFmt(f.kdv)}</td>
                     <td style={{ ...tdSag, fontWeight: 700, color: cfg.renk }}>{paraFmt(f.toplam)}</td>
                     <td style={tdSag}>{paraFmt(f.odenen)}</td>
                     <td style={{ ...tdSag, fontWeight: 600, color: f.kalan > 0 ? "#dc2626" : "#6b7280" }}>{paraFmt(f.kalan)}</td>
@@ -399,6 +419,8 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
               <tfoot>
                 <tr>
                   <td colSpan={alis ? 4 : 5} style={{ ...td, fontWeight: 700, textAlign: "right" }}>Toplam ({gorunen.length} fatura)</td>
+                  <td style={{ ...tdSag, fontWeight: 700 }}>{paraFmt(toplamlar.matrah)}</td>
+                  <td style={{ ...tdSag, fontWeight: 700 }}>{paraFmt(toplamlar.kdv)}</td>
                   <td style={{ ...tdSag, fontWeight: 700, color: cfg.renk }}>{paraFmt(toplamlar.toplam)}</td>
                   <td style={{ ...tdSag, fontWeight: 700 }}>{paraFmt(toplamlar.odenen)}</td>
                   <td style={{ ...tdSag, fontWeight: 700, color: toplamlar.kalan > 0 ? "#dc2626" : "#6b7280" }}>{paraFmt(toplamlar.kalan)}</td>
@@ -410,8 +432,8 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
         </div>
         <p style={{ fontSize: 12, color: "#9ca3af", marginTop: 10 }}>
           {alis
-            ? "Fatura kaydedilince ürünler ve adetler stoğa girer, ürünün alış fiyatı güncellenir, tedarikçi cari hesabına alacak yazılır. Ödemeler Muhasebe → Ödemeler'den girilir; faturaya bağlanan ödemeler kalan tutardan otomatik düşer."
-            : "Fatura kaydedilince adetler stoktan düşer, müşteri cari hesabına borç yazılır (peşin ödemede seçilen kasa/banka hesabına girer). Tahsilatlar Muhasebe → Tahsilatlar'dan girilir; faturaya bağlanan tahsilatlar kalan tutardan otomatik düşer."}
+            ? "Fatura kaydedilince ürünler ve adetler stoğa girer, ürünün alış fiyatı güncellenir, tedarikçi cari hesabına KDV dahil tutar alacak yazılır (tedarikçiye KDV dahil ödenir). Ödemeler Muhasebe → Ödemeler'den girilir; faturaya bağlanan ödemeler kalan tutardan otomatik düşer."
+            : "Fatura kaydedilince adetler stoktan düşer, müşteri cari hesabına KDV dahil tutar borç yazılır (müşteriden KDV dahil tahsil edilir; peşin ödemede seçilen kasa/banka hesabına girer). Tahsilatlar Muhasebe → Tahsilatlar'dan girilir; faturaya bağlanan tahsilatlar kalan tutardan otomatik düşer."}
         </p>
       </div>
 
@@ -457,9 +479,9 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
             )}
 
             <div className="table-scroll" style={{ border: "1px solid #e5e7eb", borderRadius: 8, overflow: "visible" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 640 }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 820 }}>
                 <thead>
-                  <tr><th style={th}>Ürün</th><th style={{ ...thSag, width: 90 }}>Miktar</th><th style={{ ...thSag, width: 130 }}>Birim fiyat (₺)</th><th style={{ ...thSag, width: 130 }}>Tutar</th><th style={{ ...th, width: 40 }} /></tr>
+                  <tr><th style={th}>Ürün</th><th style={{ ...thSag, width: 80 }}>Miktar</th><th style={{ ...thSag, width: 130 }}>Birim fiyat (KDV hariç ₺)</th><th style={{ ...thSag, width: 90 }}>KDV %</th><th style={{ ...thSag, width: 140 }}>Tutar (KDV dahil)</th><th style={{ ...th, width: 40 }} /></tr>
                 </thead>
                 <tbody>
                   {kalemler.map((k) => {
@@ -478,7 +500,15 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
                         </td>
                         <td style={td}><input type="number" min={1} step={1} value={k.qty} onChange={(e) => kalemGuncelle(k.key, { qty: e.target.value })} style={{ ...inputStyle, textAlign: "right" }} aria-label="Miktar" /></td>
                         <td style={td}><input inputMode="decimal" value={k.fiyat} placeholder="0,00" onChange={(e) => kalemGuncelle(k.key, { fiyat: e.target.value })} style={{ ...inputStyle, textAlign: "right" }} aria-label="Birim fiyat" /></td>
-                        <td style={{ ...tdSag, fontWeight: 600 }}>{paraFmt(kalemToplam(k))}</td>
+                        <td style={td}>
+                          <select value={k.kdv} onChange={(e) => kalemGuncelle(k.key, { kdv: e.target.value })} style={{ ...inputStyle, textAlign: "right" }} aria-label="KDV oranı">
+                            {(KDV_ORANLARI.includes(k.kdv) ? KDV_ORANLARI : [...KDV_ORANLARI, k.kdv]).map((o) => <option key={o} value={o}>%{o}</option>)}
+                          </select>
+                        </td>
+                        <td style={{ ...tdSag, fontWeight: 600 }}>
+                          {paraFmt(kalemToplam(k))}
+                          {kalemKdv(k) > 0 && <div style={{ fontSize: 11, fontWeight: 400, color: "#9ca3af" }}>KDV {paraFmt(kalemKdv(k))}</div>}
+                        </td>
                         <td style={td}>
                           <button type="button" aria-label="Satırı sil" onClick={() => setKalemler((l) => (l.length > 1 ? l.filter((x) => x.key !== k.key) : [yeniKalem()]))}
                             style={{ background: "none", border: "none", color: "#ef4444", cursor: "pointer", fontSize: 16 }}>✕</button>
@@ -492,9 +522,14 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
 
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16, flexWrap: "wrap", marginTop: 12 }}>
               <button type="button" onClick={() => setKalemler((k) => [...k, yeniKalem()])} style={btnGhost}>+ Satır ekle</button>
-              <div style={{ textAlign: "right" }}>
-                <div style={{ fontSize: 13, color: "#6b7280" }}>Genel toplam</div>
-                <div style={{ fontSize: 26, fontWeight: 800, color: cfg.renk, fontVariantNumeric: "tabular-nums" }}>{paraFmt(formToplam)}</div>
+              <div style={{ textAlign: "right", minWidth: 260, fontVariantNumeric: "tabular-nums" }}>
+                <div style={{ fontSize: 13, color: "#6b7280", display: "flex", justifyContent: "space-between", gap: 16 }}><span>Ara toplam (KDV hariç)</span><span>{paraFmt(formMatrah)}</span></div>
+                {kdvDagilimi.map(([oran, tutar]) => (
+                  <div key={oran} style={{ fontSize: 13, color: "#6b7280", display: "flex", justifyContent: "space-between", gap: 16 }}><span>KDV %{oran}</span><span>{paraFmt(tutar)}</span></div>
+                ))}
+                <div style={{ fontSize: 13, color: "#6b7280", display: "flex", justifyContent: "space-between", gap: 16, borderTop: "1px solid #e5e7eb", marginTop: 4, paddingTop: 4 }}><span>Toplam KDV</span><span>{paraFmt(formKdv)}</span></div>
+                <div style={{ fontSize: 13, color: "#374151", marginTop: 8, fontWeight: 600 }}>{alis ? "Tedarikçiye ödenecek tutar (KDV dahil)" : "Müşteriden alınacak tutar (KDV dahil)"}</div>
+                <div style={{ fontSize: 28, fontWeight: 800, color: cfg.renk }}>{paraFmt(formToplam)}</div>
               </div>
             </div>
 
@@ -519,19 +554,22 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
             {detay.notlar && <div>Açıklama: {detay.notlar}</div>}
           </div>
           <div className="table-scroll" style={{ border: "1px solid #e5e7eb", borderRadius: 8 }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 480 }}>
-              <thead><tr><th style={th}>Ürün</th><th style={thSag}>Miktar</th><th style={thSag}>Birim fiyat</th><th style={thSag}>Tutar</th></tr></thead>
+            <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 640 }}>
+              <thead><tr><th style={th}>Ürün</th><th style={thSag}>Miktar</th><th style={thSag}>Birim fiyat</th><th style={thSag}>KDV %</th><th style={thSag}>Matrah</th><th style={thSag}>KDV</th><th style={thSag}>Toplam</th></tr></thead>
               <tbody>
                 {detay.satirlar.map((s) => (
                   <tr key={s.id}>
                     <td style={td}>{urunAd.get(s.product_id ?? "") ?? "Ürün"}</td>
                     <td style={tdSag}>{s.quantity}</td>
                     <td style={tdSag}>{paraFmt(s.price)}</td>
-                    <td style={{ ...tdSag, fontWeight: 600 }}>{paraFmt(s.total)}</td>
+                    <td style={tdSag}>%{Number(s.vat_rate ?? 0)}</td>
+                    <td style={tdSag}>{paraFmt(s.total)}</td>
+                    <td style={tdSag}>{paraFmt(s.vat_amount ?? 0)}</td>
+                    <td style={{ ...tdSag, fontWeight: 600 }}>{paraFmt(Number(s.total) + Number(s.vat_amount ?? 0))}</td>
                   </tr>
                 ))}
               </tbody>
-              <tfoot><tr><td colSpan={3} style={{ ...td, textAlign: "right", fontWeight: 700 }}>Genel toplam</td><td style={{ ...tdSag, fontWeight: 800, color: cfg.renk }}>{paraFmt(detay.toplam)}</td></tr></tfoot>
+              <tfoot><tr><td colSpan={4} style={{ ...td, textAlign: "right", fontWeight: 700 }}>Genel toplam (KDV dahil)</td><td style={{ ...tdSag, fontWeight: 700 }}>{paraFmt(detay.matrah)}</td><td style={{ ...tdSag, fontWeight: 700 }}>{paraFmt(detay.kdv)}</td><td style={{ ...tdSag, fontWeight: 800, color: cfg.renk }}>{paraFmt(detay.toplam)}</td></tr></tfoot>
             </table>
           </div>
           <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 14, flexWrap: "wrap" }}>
