@@ -439,11 +439,11 @@ export default function Login() {
         </div>
 
         <h2 className="sp-enter" style={{ animationDelay: "0.25s", fontSize: 26, fontWeight: 800, color: "white", lineHeight: 1.3, marginBottom: 10 }}>
-          Stoğunuzu<br />
-          <span className="sp-gradient-text" style={{ backgroundImage: "linear-gradient(100deg, #A5B4FC, #C4B5FD, #67E8F9, #A5B4FC)" }}>Tam Kontrol Altına Alın</span>
+          Stok, Cari, Muhasebe<br />ve Depo Hepsi<br />
+          <span className="sp-gradient-text" style={{ backgroundImage: "linear-gradient(100deg, #A5B4FC, #C4B5FD, #67E8F9, #A5B4FC)" }}>Kontrolünüz Altında</span>
         </h2>
         <p className="sp-enter" style={{ animationDelay: "0.4s", fontSize: 14, color: "rgba(255,255,255,0.65)", maxWidth: 300, margin: "0 auto 32px", lineHeight: 1.6 }}>
-          Ürün girişinden satışa, alışlardan raporlamaya kadar tüm stok süreçleriniz tek panelde.
+          Alış ve satış faturalarından cari hesaplara, tahsilat, ödeme ve kasa takibine kadar tüm süreçleriniz tek panelde.
         </p>
 
         {/* Warehouse animation */}
@@ -452,7 +452,7 @@ export default function Login() {
         </div>
 
         <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" }}>
-          {[{ icon: "📦", label: "Stok Takip" }, { icon: "📊", label: "Raporlar" }, { icon: "🏷️", label: "Barkod Satış" }].map((f, i) => (
+          {[{ icon: "📦", label: "Stok" }, { icon: "👥", label: "Cari" }, { icon: "🧾", label: "Muhasebe" }, { icon: "🏬", label: "Depo" }].map((f, i) => (
             <div key={f.label} className="sp-pop" style={{ animationDelay: `${0.8 + i * 0.12}s`, background: "rgba(255,255,255,0.1)", backdropFilter: "blur(10px)", border: "1px solid rgba(255,255,255,0.18)", borderRadius: 20, padding: "6px 14px", display: "flex", alignItems: "center", gap: 6, color: "white", fontSize: 13, fontWeight: 500 }}>
               <span>{f.icon}</span> {f.label}
             </div>
