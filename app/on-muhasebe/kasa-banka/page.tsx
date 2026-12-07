@@ -205,7 +205,7 @@ export default function KasaBanka() {
               </table>
             </div>
             <p style={{ fontSize: 12, color: "#9ca3af", padding: "10px 16px", margin: 0 }}>
-              Çek/senet, tahsil edildi/ödendi olunca bu hesaba yansır. Satış ekranında alınan peşin ödemeler bir hesaba bağlı değildir.
+              Çek/senet, tahsil edildi/ödendi olunca bu hesaba yansır. Satış faturasında kasa/banka hesabı seçilen peşin satışlar otomatik girer.
             </p>
           </div>
         )}

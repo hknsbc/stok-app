@@ -65,6 +65,7 @@ const STUB = `
 
 const MIGRATION = readFileSync(path.join(process.cwd(), "supabase/migrations/20261207_on_muhasebe.sql"), "utf8");
 const FATURALAR = readFileSync(path.join(process.cwd(), "supabase/migrations/20261210_invoices.sql"), "utf8");
+const OTOMASYON = readFileSync(path.join(process.cwd(), "supabase/migrations/20261211_invoice_accounting.sql"), "utf8");
 
 beforeAll(async () => {
   db = new PGlite();
@@ -72,6 +73,7 @@ beforeAll(async () => {
   await db.exec(`insert into tenants (id, name) values ('${TENANT_A}', 'A'), ('${TENANT_B}', 'B')`);
   await db.exec(MIGRATION);
   await db.exec(FATURALAR);
+  await db.exec(OTOMASYON);
 
   await como(TENANT_A, async () => {
     ids.wh = (await q("insert into warehouses (tenant_id, name) values ($1, 'D') returning id", [TENANT_A]))[0].id as string;
@@ -105,8 +107,10 @@ describe("migration", () => {
   it("tekrar çalıştırılabilir (idempotent) ve veriyi bozmaz", async () => {
     const once = await como(TENANT_A, () => bakiye(ids.musteri));
     await db.exec(MIGRATION);
-    await db.exec(FATURALAR); // 20261207 görünümleri eski haline getirir; fatura migration'ı yeniden uygulanır
+    await db.exec(FATURALAR); // 20261207 görünümleri eski haline getirir; sonraki migration'lar yeniden uygulanır
     await db.exec(FATURALAR);
+    await db.exec(OTOMASYON);
+    await db.exec(OTOMASYON);
     expect(await como(TENANT_A, () => bakiye(ids.musteri))).toBe(once);
   });
 
@@ -483,6 +487,94 @@ describe("alış / satış faturaları", () => {
       const alacak = r.slice(1).reduce((a, x) => a + Number(x.alacak), 0);
       expect(Number(r[r.length - 1].bakiye)).toBe(Number(r[0].borc) - Number(r[0].alacak) + borc - alacak);
       expect(Number(r[r.length - 1].bakiye)).toBe(await num("select bakiye as v from cari_bakiyeleri where cari_id = $1", [ids.tedarikci]));
+    });
+  });
+});
+
+describe("fatura → stok ve muhasebe otomasyonu (20261211)", () => {
+  const kalem = (qty: number, price: number) => JSON.stringify([{ product_id: ids.prod, quantity: qty, price, cost: 5 }]);
+
+  it("ürün kolonları: stok no, KDV (varsayılan %20), barkod vb. eklenir", async () => {
+    const cols = await q("select column_name from information_schema.columns where table_name = 'products' and column_name in ('stock_no','vat_rate','barcode','selling_price','category','unit','min_stock')");
+    expect(cols).toHaveLength(7);
+    await como(TENANT_A, async () => {
+      expect(await num("select vat_rate as v from products where id = $1", [ids.prod])).toBe(20);
+    });
+  });
+
+  it("stok numarası tenant içinde benzersiz (büyük/küçük harf duyarsız), boş olabilir, başka tenant'ta tekrar edebilir", async () => {
+    const ekle = (tenant: string, no: string | null) => como(tenant, () => q("insert into products (tenant_id, name, stock_no) values ($1, 'X', $2)", [tenant, no]));
+    await ekle(TENANT_A, "0001");
+    await expect(ekle(TENANT_A, "0001")).rejects.toThrow(/unique|duplicate/i);
+    await ekle(TENANT_A, "ABC-1");
+    await expect(ekle(TENANT_A, "abc-1")).rejects.toThrow(/unique|duplicate/i);
+    await ekle(TENANT_A, null);
+    await ekle(TENANT_A, null);
+    await ekle(TENANT_B, "0001");
+  });
+
+  it("KDV oranı 0-100 arasında olmalı", async () => {
+    await expect(como(TENANT_A, () => q("insert into products (tenant_id, name, vat_rate) values ($1, 'K', 150)", [TENANT_A]))).rejects.toThrow(/check constraint/i);
+    await como(TENANT_A, () => q("insert into products (tenant_id, name, vat_rate) values ($1, 'K0', 0)", [TENANT_A]));
+  });
+
+  it("alış faturası ürünün alış fiyatını faturadaki birim fiyata günceller", async () => {
+    await como(TENANT_A, async () => {
+      const p2 = (await q("insert into products (tenant_id, name, price) values ($1, 'FIYATLI', 5) returning id", [TENANT_A]))[0].id as string;
+      await q("select record_purchase_invoice($1, $2, $3::jsonb)", [ids.wh, ids.tedarikci, JSON.stringify([{ product_id: p2, quantity: 3, price: 17.5 }])]);
+      expect(await num("select price as v from products where id = $1", [p2])).toBe(17.5);
+    });
+  });
+
+  it("peşin satış faturası seçilen kasaya otomatik girer; cari bakiyesi değişmez", async () => {
+    await como(TENANT_A, async () => {
+      const kasaOnce = await kasaBakiye();
+      const cariOnce = await bakiye(ids.musteri);
+      const g = (await q("select record_sale($1, 'nakit', $2::jsonb, $3) as g", [ids.wh, kalem(4, 100), ids.musteri]))[0].g as string;
+      await q("update sales set invoice_no = 'PS-1', kasa_banka_id = $2 where sale_group_id = $1", [g, ids.kasa]);
+      expect(await kasaBakiye()).toBe(kasaOnce + 400);
+      expect(await bakiye(ids.musteri)).toBe(cariOnce); // borç + otomatik peşin tahsilat = net 0
+      const h = await q("select islem_turu, belge_no, giris, cikis from kasa_hareketleri where kaynak_id = $1", [g]);
+      expect(h).toHaveLength(1);
+      expect(h[0].islem_turu).toBe("Satış (peşin)");
+      expect(h[0].belge_no).toBe("PS-1");
+      expect(Number(h[0].giris)).toBe(400);
+    });
+  });
+
+  it("çok kalemli peşin satış kasada tek satır olur", async () => {
+    await como(TENANT_A, async () => {
+      const g = (await q("select record_sale($1, 'banka', $2::jsonb) as g", [ids.wh, JSON.stringify([
+        { product_id: ids.prod, quantity: 1, price: 100 }, { product_id: ids.prod, quantity: 2, price: 50 }])]))[0].g as string;
+      await q("update sales set kasa_banka_id = $2 where sale_group_id = $1", [g, ids.kasa]);
+      const h = await q("select giris from kasa_hareketleri where kaynak_id = $1", [g]);
+      expect(h).toHaveLength(1);
+      expect(Number(h[0].giris)).toBe(200);
+    });
+  });
+
+  it("veresiye satış ve hesapsız peşin satış kasaya girmez", async () => {
+    await como(TENANT_A, async () => {
+      const once = await kasaBakiye();
+      const g1 = (await q("select record_sale($1, 'veresiye', $2::jsonb, $3) as g", [ids.wh, kalem(1, 100), ids.musteri]))[0].g as string;
+      await q("update sales set kasa_banka_id = $2 where sale_group_id = $1", [g1, ids.kasa]); // veresiyede kasa yok sayılır
+      await q("select record_sale($1, 'nakit', $2::jsonb) as g", [ids.wh, kalem(1, 100)]); // hesap seçilmedi
+      expect(await kasaBakiye()).toBe(once);
+    });
+  });
+
+  it("başka tenant'ın kasa hesabı satışa bağlanamaz", async () => {
+    await db.exec(`insert into kasa_banka_hesaplari (id, tenant_id, ad, tur) values ('bbbbbbbb-0000-0000-0000-0000000000b1', '${TENANT_B}', 'B-KASA', 'kasa')`);
+    await como(TENANT_A, async () => {
+      const g = (await q("select record_sale($1, 'nakit', $2::jsonb) as g", [ids.wh, kalem(1, 100)]))[0].g as string;
+      await expect(q("update sales set kasa_banka_id = 'bbbbbbbb-0000-0000-0000-0000000000b1' where sale_group_id = $1", [g])).rejects.toThrow(/Kasa.banka hesabı bulunamadı/);
+    });
+  });
+
+  it("kasa bakiyesi = açılış + girişler − çıkışlar (peşin satış, tahsilat, ödeme, gider birlikte)", async () => {
+    await como(TENANT_A, async () => {
+      const r = (await q("select acilis_bakiyesi, toplam_giris, toplam_cikis, bakiye from kasa_bakiyeleri where kasa_banka_id = $1", [ids.kasa]))[0];
+      expect(Number(r.bakiye)).toBe(Number(r.acilis_bakiyesi) + Number(r.toplam_giris) - Number(r.toplam_cikis));
     });
   });
 });

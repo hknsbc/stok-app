@@ -69,16 +69,21 @@ function CariIslemIcerik({ tur }: { tur: Tur }) {
   const [fCari, setFCari] = useState("");
   const [fYontem, setFYontem] = useState("");
 
-  const bosForm = useCallback((cariId = ""): Form => ({
-    cari_id: cariId, tarih: bugun(), tutar: "", odeme_yontemi: "nakit", kasa_banka_id: "",
-    vade_tarihi: "", cek_durumu: cfg.bekleyen, belge_no: "", aciklama: "", baglanti: "",
+  const bosForm = useCallback((cariId = "", baglanti = "", tutar = ""): Form => ({
+    cari_id: cariId, tarih: bugun(), tutar, odeme_yontemi: "nakit", kasa_banka_id: "",
+    vade_tarihi: "", cek_durumu: cfg.bekleyen, belge_no: "", aciklama: "", baglanti,
   }), [cfg.bekleyen]);
 
   // Cari detaydan gelen hızlı işlem: ?yeni=1&cari=<id> → form ilk açılışta hazır gelir
   const hizliYeni = params.get("yeni") === "1";
   const [formAcik, setFormAcik] = useState(hizliYeni);
   const [duzenlenen, setDuzenlenen] = useState<Satir | null>(null);
-  const [form, setForm] = useState<Form>(() => bosForm(hizliYeni ? params.get("cari") ?? "" : ""));
+  // Faturadan gelen açılış: ?yeni=1&cari=<id>&baglanti=<fatura grubu>&tutar=<kalan> → cari, bağlı fatura ve kalan tutar hazır gelir
+  const [form, setForm] = useState<Form>(() => {
+    if (!hizliYeni) return bosForm();
+    const t = Number(params.get("tutar"));
+    return bosForm(params.get("cari") ?? "", params.get("baglanti") ?? "", t > 0 ? String(t).replace(".", ",") : "");
+  });
   const [formHata, setFormHata] = useState<string | null>(null);
   const [kaydediyor, setKaydediyor] = useState(false);
   const [baglantilar, setBaglantilar] = useState<BaglantiSecenek[]>([]);

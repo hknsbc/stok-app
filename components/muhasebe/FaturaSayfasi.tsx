@@ -16,11 +16,13 @@ const CFG = {
   alis: {
     tablo: "purchases", grup: "purchase_group_id", baslik: "Alış Faturaları", yeni: "Yeni Alış Faturası",
     cari: "Tedarikçi", bos: "Bu dönemde alış faturası yok.", renk: "#d97706",
+    odemeTablo: "odemeler", odemeKolon: "alis_id", odemeSayfa: "odemeler", odemeBtn: "Ödeme Yap",
     silOnay: "Bu alış faturası silinecek ve tedarikçi bakiyesi güncellenecek. Stok miktarı otomatik düzeltilmez; gerekirse Stok sayfasından düzeltin.",
   },
   satis: {
     tablo: "sales", grup: "sale_group_id", baslik: "Satış Faturaları", yeni: "Yeni Satış Faturası",
     cari: "Müşteri", bos: "Bu dönemde satış faturası yok.", renk: "#059669",
+    odemeTablo: "tahsilatlar", odemeKolon: "satis_group_id", odemeSayfa: "tahsilatlar", odemeBtn: "Tahsilat Al",
     silOnay: "Bu satış faturası silinecek ve müşteri bakiyesi güncellenecek. Stok miktarı otomatik düzeltilmez; gerekirse Stok sayfasından düzeltin.",
   },
 } as const;
@@ -29,21 +31,26 @@ const ODEME = [
   { v: "nakit", l: "Nakit" }, { v: "banka", l: "Banka" }, { v: "kredi_kart", l: "Kredi kartı" }, { v: "veresiye", l: "Veresiye (cariye yaz)" },
 ];
 const odemeEtiket = (v: string | null | undefined) => ODEME.find((o) => o.v === v)?.l.replace(" (cariye yaz)", "") ?? "—";
+// Peşin ödeme türüne uygun hesap türü: nakit → kasa, banka → banka, kredi kartı → pos
+const HESAP_TURU: Record<string, string> = { nakit: "kasa", banka: "banka", kredi_kart: "pos" };
 
-type Urun = { id: string; name: string; price: number; selling_price: number; barcode: string | null };
+type Urun = { id: string; stock_no?: string | null; name: string; price: number; selling_price: number; stock?: number | null };
 type Cari = { id: string; name: string };
 type Depo = { id: string; name: string; is_default: boolean };
+type Kasa = { id: string; ad: string; tur: string };
 type Satir = {
   id: string; product_id: string | null; customer_id: string | null; quantity: number; price: number; total: number;
   date: string; notes: string | null; invoice_no?: string | null; payment_method?: string | null; created_at: string;
 };
 type Fatura = {
   grup: string; tarih: string; cariId: string | null; faturaNo: string; odeme: string | null; notlar: string | null;
-  satirlar: Satir[]; toplam: number; olusturma: string;
+  satirlar: Satir[]; toplam: number; odenen: number; kalan: number; olusturma: string;
 };
 type Kalem = { key: number; urun: Urun | null; arama: string; qty: string; fiyat: string };
 
 const virgul = (n: number) => String(n).replace(".", ",");
+const durumOf = (f: Fatura) => (f.kalan <= 0 ? "Ödendi" : f.odenen > 0 ? "Kısmi" : "Açık");
+const DURUM_RENK = { Ödendi: "#059669", Kısmi: "#d97706", Açık: "#dc2626" } as const;
 
 function UrunSecici({ urunler, kalem, onSec, onAra }: {
   urunler: Urun[]; kalem: Kalem; onSec: (u: Urun) => void; onAra: (v: string) => void;
@@ -51,14 +58,16 @@ function UrunSecici({ urunler, kalem, onSec, onAra }: {
   const [acik, setAcik] = useState(false);
   const sonuc = useMemo(() => {
     const q = kalem.arama.trim().toLocaleLowerCase("tr-TR");
-    const liste = q ? urunler.filter((u) => u.name.toLocaleLowerCase("tr-TR").includes(q) || (u.barcode ?? "").includes(q)) : urunler;
+    const liste = q
+      ? urunler.filter((u) => u.name.toLocaleLowerCase("tr-TR").includes(q) || (u.stock_no ?? "").toLocaleLowerCase("tr-TR").includes(q))
+      : urunler;
     return liste.slice(0, 8);
   }, [urunler, kalem.arama]);
 
   return (
-    <div style={{ position: "relative", minWidth: 200 }}>
+    <div style={{ position: "relative", minWidth: 220 }}>
       <input
-        value={kalem.arama} placeholder="Ürün ara (ad veya barkod)" aria-label="Ürün"
+        value={kalem.arama} placeholder="Stok no veya ürün adı ara" aria-label="Ürün"
         onChange={(e) => { onAra(e.target.value); setAcik(true); }}
         onFocus={() => setAcik(true)} onBlur={() => setTimeout(() => setAcik(false), 150)}
         style={{ ...inputStyle, borderColor: kalem.urun ? "#10b981" : "#ccc" }}
@@ -68,7 +77,8 @@ function UrunSecici({ urunler, kalem, onSec, onAra }: {
           {sonuc.map((u) => (
             <div key={u.id} onMouseDown={(e) => { e.preventDefault(); onSec(u); setAcik(false); }}
               style={{ padding: "8px 10px", cursor: "pointer", fontSize: 13, display: "flex", justifyContent: "space-between", gap: 8 }}>
-              <span>{u.name}</span><span style={{ color: "#9ca3af" }}>{u.barcode ?? ""}</span>
+              <span>{u.stock_no ? <span style={{ color: "#6b7280", fontFamily: "monospace" }}>{u.stock_no} · </span> : null}{u.name}</span>
+              <span style={{ color: "#9ca3af", whiteSpace: "nowrap" }}>Stok: {Number(u.stock ?? 0)}</span>
             </div>
           ))}
         </div>
@@ -85,8 +95,11 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
   const [urunler, setUrunler] = useState<Urun[]>([]);
   const [cariler, setCariler] = useState<Cari[]>([]);
   const [depolar, setDepolar] = useState<Depo[]>([]);
+  const [kasalar, setKasalar] = useState<Kasa[]>([]);
+  const [odemeToplamlari, setOdemeToplamlari] = useState<Map<string, number>>(new Map());
   const [yukleniyor, setYukleniyor] = useState(true);
   const [hata, setHata] = useState<string | null>(null);
+  const [basari, setBasari] = useState<string | null>(null);
 
   const [bas, setBas] = useState(ayBaslangici());
   const [bit, setBit] = useState(aySonu());
@@ -99,10 +112,9 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
   const [fNo, setFNo] = useState("");
   const [fDepo, setFDepo] = useState("");
   const [fOdeme, setFOdeme] = useState("veresiye");
+  const [fKasa, setFKasa] = useState("");
   const [fNot, setFNot] = useState("");
   const [kalemler, setKalemler] = useState<Kalem[]>([]);
-  const [barkod, setBarkod] = useState("");
-  const [barkodMesaj, setBarkodMesaj] = useState<{ ok: boolean; text: string } | null>(null);
   const [formHata, setFormHata] = useState<string | null>(null);
   const [kaydediyor, setKaydediyor] = useState(false);
   const keyRef = useRef(1);
@@ -130,25 +142,45 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
 
   useEffect(() => { yukle(); }, [yukle]);
 
+  // Faturaya bağlı tahsilat / ödemeler (karşılıksız çek/senet sayılmaz): kalan tutar otomatik düşer
+  const odemeleriYukle = useCallback(async () => {
+    const { data } = await fetchAllRows<Record<string, unknown>>((f, t) =>
+      supabase.from(cfg.odemeTablo).select(`${cfg.odemeKolon}, tutar, cek_durumu`).is("deleted_at", null)
+        .not(cfg.odemeKolon, "is", null).order("id").range(f, t));
+    const m = new Map<string, number>();
+    for (const r of data ?? []) {
+      if (r.cek_durumu === "karsiliksiz") continue;
+      const g = String(r[cfg.odemeKolon]);
+      m.set(g, r2((m.get(g) ?? 0) + Number(r.tutar)));
+    }
+    setOdemeToplamlari(m);
+  }, [cfg.odemeTablo, cfg.odemeKolon]);
+
+  const urunleriYukle = useCallback(async () => {
+    // "*": olmayan bir kolon istenirse sorgu 400 döner ve ürün listesi boş kalır
+    const { data } = await fetchAllRows<Urun>((f, t) => supabase.from("products").select("*").order("name").order("id").range(f, t));
+    if (data) setUrunler(data);
+  }, []);
+
   useEffect(() => {
     (async () => {
-      const [u, c, d] = await Promise.all([
-        fetchAllRows<Urun>((f, t) => supabase.from("products").select("*").order("name").order("id").range(f, t)),
+      const [c, d, k] = await Promise.all([
         fetchAllRows<Cari>((f, t) => supabase.from("customers").select("id, name").order("name").order("id").range(f, t)),
         supabase.from("warehouses").select("id, name, is_default").order("name"),
+        supabase.from("kasa_banka_hesaplari").select("id, ad, tur").is("deleted_at", null).order("ad"),
       ]);
-      // "*": kolon listesi yazılırsa (örn. barcode) olmayan kolon sorguyu 400 ile düşürür ve ürün listesi boş kalır
-      if (u.data) setUrunler(u.data);
       if (c.data) setCariler(c.data);
+      if (k.data) setKasalar(k.data as Kasa[]);
       if (d.data) {
         setDepolar(d.data as Depo[]);
         const varsayilan = (d.data as Depo[]).find((w) => w.is_default) ?? (d.data as Depo[])[0];
         if (varsayilan) setFDepo(varsayilan.id);
       }
     })();
-  }, []);
+    urunleriYukle();
+    odemeleriYukle();
+  }, [urunleriYukle, odemeleriYukle]);
 
-  const barkodVar = useMemo(() => urunler.some((u) => u.barcode), [urunler]);
   const cariAd = useMemo(() => new Map(cariler.map((c) => [c.id, c.name])), [cariler]);
   const urunAd = useMemo(() => new Map(urunler.map((u) => [u.id, u.name])), [urunler]);
 
@@ -160,14 +192,19 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
       let f = m.get(g);
       if (!f) {
         f = { grup: g, tarih: s.date, cariId: s.customer_id, faturaNo: s.invoice_no?.trim() || g.slice(0, 8).toUpperCase(),
-          odeme: s.payment_method ?? null, notlar: s.notes, satirlar: [], toplam: 0, olusturma: s.created_at };
+          odeme: s.payment_method ?? null, notlar: s.notes, satirlar: [], toplam: 0, odenen: 0, kalan: 0, olusturma: s.created_at };
         m.set(g, f);
       }
       f.satirlar.push(s);
       f.toplam = r2(f.toplam + Number(s.total));
     }
+    for (const f of m.values()) {
+      const pesin = !alis && f.odeme !== "veresiye"; // peşin satış satış anında tahsil edilmiş sayılır
+      f.odenen = r2(Math.min(f.toplam, pesin ? f.toplam : (odemeToplamlari.get(f.grup) ?? 0)));
+      f.kalan = r2(f.toplam - f.odenen);
+    }
     return [...m.values()];
-  }, [satirlar, cfg.grup]);
+  }, [satirlar, cfg.grup, alis, odemeToplamlari]);
 
   const gorunen = useMemo(() => {
     const q = ara.trim().toLocaleLowerCase("tr-TR");
@@ -175,44 +212,36 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
     return faturalar.filter((f) => f.faturaNo.toLocaleLowerCase("tr-TR").includes(q) || (cariAd.get(f.cariId ?? "") ?? "").toLocaleLowerCase("tr-TR").includes(q));
   }, [faturalar, ara, cariAd]);
 
-  const genelToplam = useMemo(() => r2(gorunen.reduce((a, f) => a + f.toplam, 0)), [gorunen]);
+  const toplamlar = useMemo(() => ({
+    toplam: r2(gorunen.reduce((a, f) => a + f.toplam, 0)),
+    odenen: r2(gorunen.reduce((a, f) => a + f.odenen, 0)),
+    kalan: r2(gorunen.reduce((a, f) => a + f.kalan, 0)),
+  }), [gorunen]);
 
   // ── Yeni fatura formu ────────────────────────────────────────────────────
   const yeniKalem = (): Kalem => ({ key: keyRef.current++, urun: null, arama: "", qty: "1", fiyat: "" });
   const varsayilanFiyat = (u: Urun) => (alis ? Number(u.price) : Number(u.selling_price) || Number(u.price));
 
+  const varsayilanKasa = (odeme: string) => {
+    const tr = HESAP_TURU[odeme];
+    return (kasalar.find((k) => k.tur === tr) ?? kasalar[0])?.id ?? "";
+  };
+
   const yeniAc = () => {
-    setFCariId(fCari); setFTarih(bugun()); setFNo(""); setFNot(""); setFOdeme(alis ? "veresiye" : "nakit");
-    setKalemler([yeniKalem()]); setBarkod(""); setBarkodMesaj(null); setFormHata(null);
+    const odeme = alis ? "veresiye" : "nakit";
+    setFCariId(fCari); setFTarih(bugun()); setFNo(""); setFNot(""); setFOdeme(odeme);
+    setFKasa(alis ? "" : varsayilanKasa(odeme));
+    setKalemler([yeniKalem()]); setFormHata(null);
     setFormAcik(true);
   };
+
+  const odemeDegisti = (v: string) => { setFOdeme(v); setFKasa(v === "veresiye" ? "" : varsayilanKasa(v)); };
 
   const kalemGuncelle = (key: number, yama: Partial<Kalem>) =>
     setKalemler((k) => k.map((x) => (x.key === key ? { ...x, ...yama } : x)));
 
   const urunSec = (key: number, u: Urun) =>
     kalemGuncelle(key, { urun: u, arama: u.name, fiyat: virgul(varsayilanFiyat(u)) });
-
-  const urunEkle = (u: Urun) =>
-    setKalemler((k) => {
-      const var_ = k.find((x) => x.urun?.id === u.id);
-      if (var_) return k.map((x) => (x === var_ ? { ...x, qty: String((Number(x.qty) || 0) + 1) } : x));
-      const bos = k.find((x) => !x.urun && !x.arama.trim());
-      const satir: Kalem = { key: bos?.key ?? keyRef.current++, urun: u, arama: u.name, qty: "1", fiyat: virgul(varsayilanFiyat(u)) };
-      return bos ? k.map((x) => (x === bos ? satir : x)) : [...k, satir];
-    });
-
-  const barkodEnter = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key !== "Enter") return;
-    e.preventDefault();
-    const v = barkod.trim();
-    if (!v) return;
-    const u = urunler.find((x) => x.barcode === v);
-    if (u) { urunEkle(u); setBarkodMesaj({ ok: true, text: `${u.name} eklendi` }); }
-    else setBarkodMesaj({ ok: false, text: `Barkod bulunamadı: ${v}` });
-    setBarkod("");
-    setTimeout(() => setBarkodMesaj(null), 2500);
-  };
 
   const kalemToplam = (k: Kalem) => {
     const q = Number(k.qty);
@@ -232,6 +261,7 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
     const dolu = kalemler.filter((k) => k.urun || k.arama.trim());
     if (dolu.length === 0) return setFormHata("En az bir ürün satırı ekleyiniz.");
     const items: Record<string, unknown>[] = [];
+    let toplamAdet = 0;
     for (const [i, k] of dolu.entries()) {
       const no = i + 1;
       if (!k.urun) return setFormHata(`${no}. satır: listeden bir ürün seçiniz.`);
@@ -239,6 +269,7 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
       if (!Number.isInteger(q) || q <= 0) return setFormHata(`${no}. satır: miktar sıfırdan büyük tam sayı olmalıdır.`);
       const f = parseTutar(k.fiyat);
       if (!(f > 0)) return setFormHata(`${no}. satır: birim fiyat sıfırdan büyük olmalıdır (örn. 1.234,56).`);
+      toplamAdet += q;
       items.push(alis
         ? { product_id: k.urun.id, quantity: q, price: r2(f) }
         : { product_id: k.urun.id, quantity: q, price: r2(f), cost: Number(k.urun.price) || 0 });
@@ -258,15 +289,23 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
         p_notes: fNot.trim() || null, p_reference: "satis_faturasi",
       });
       hataObj = error;
-      if (!error && no && grup) {
-        const { error: e2 } = await supabase.from("sales").update({ invoice_no: no }).eq("sale_group_id", grup);
-        if (e2) hataObj = { message: `Fatura kaydedildi ancak fatura no yazılamadı: ${e2.message}` };
+      // Fatura no ve (peşin satışta) kasa/banka hesabı satış gruplarına yazılır
+      const ek: Record<string, unknown> = {};
+      if (no) ek.invoice_no = no;
+      if (fOdeme !== "veresiye" && fKasa) ek.kasa_banka_id = fKasa;
+      if (!error && grup && Object.keys(ek).length) {
+        const { error: e2 } = await supabase.from("sales").update(ek).eq("sale_group_id", grup);
+        if (e2) hataObj = { message: `Fatura kaydedildi ancak fatura no / kasa bilgisi yazılamadı: ${e2.message}` };
       }
     }
     setKaydediyor(false);
     if (hataObj) return setFormHata(hataMesaji(hataObj));
     setFormAcik(false);
-    yukle();
+    setBasari(alis
+      ? `Alış faturası kaydedildi. ${dolu.length} kalem, toplam ${toplamAdet} adet stoğa girdi; tedarikçi cari hesabına işlendi.`
+      : `Satış faturası kaydedildi. ${dolu.length} kalem, toplam ${toplamAdet} adet stoktan düşüldü; ${fOdeme === "veresiye" ? "müşteri cari hesabına işlendi." : fKasa ? "tutar seçilen kasa/banka hesabına işlendi." : "ödeme peşin olarak kaydedildi."}`);
+    setTimeout(() => setBasari(null), 9000);
+    yukle(); urunleriYukle(); odemeleriYukle();
   };
 
   const sil = async () => {
@@ -275,10 +314,13 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
     const { error } = await supabase.from(cfg.tablo).delete().eq(cfg.grup, silinecek.grup);
     setSiliniyor(false);
     setSilinecek(null);
-    if (error) setHata(hataMesaji(error)); else yukle();
+    if (error) setHata(hataMesaji(error)); else { yukle(); odemeleriYukle(); }
   };
 
-  const kolon = alis ? 7 : 8;
+  const odemeLink = (f: Fatura) =>
+    `/on-muhasebe/${cfg.odemeSayfa}?yeni=1&cari=${f.cariId}&baglanti=${f.grup}&tutar=${f.kalan}`;
+
+  const kolon = alis ? 9 : 10;
 
   return (
     <DashboardLayout>
@@ -287,6 +329,12 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
           <h1 style={{ fontSize: 28, fontWeight: "bold", margin: 0 }}>{cfg.baslik}</h1>
           <button onClick={yeniAc} style={btnPrimary}>+ {cfg.yeni}</button>
         </div>
+
+        {basari && (
+          <div role="status" style={{ background: "#f0fdf4", border: "1px solid #bbf7d0", color: "#166534", padding: "10px 14px", borderRadius: 8, fontSize: 13, marginBottom: 12 }}>
+            ✓ {basari}
+          </div>
+        )}
 
         <div style={{ ...kart, padding: 16, marginBottom: 16, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12 }}>
           <Alan etiket="Başlangıç"><input type="date" value={bas} onChange={(e) => setBas(e.target.value)} style={inputStyle} /></Alan>
@@ -303,46 +351,65 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
         <HataKutusu mesaj={hata} />
 
         <div className="table-scroll" style={kart}>
-          <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 760 }}>
+          <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 940 }}>
             <thead>
               <tr>
                 <th style={th}>Tarih</th><th style={th}>Fatura no</th><th style={th}>{cfg.cari}</th><th style={th}>Kalemler</th>
                 {!alis && <th style={th}>Ödeme</th>}
-                <th style={thSag}>Toplam</th><th style={th}>İşlem</th>
+                <th style={thSag}>Toplam</th><th style={thSag}>{alis ? "Ödenen" : "Tahsil"}</th><th style={thSag}>Kalan</th>
+                <th style={th}>Durum</th><th style={th}>İşlem</th>
               </tr>
             </thead>
             <tbody>
               {yukleniyor && <BosListe mesaj="Yükleniyor…" colSpan={kolon} />}
               {!yukleniyor && gorunen.length === 0 && <BosListe mesaj={cfg.bos} colSpan={kolon} />}
-              {!yukleniyor && gorunen.map((f) => (
-                <tr key={f.grup}>
-                  <td style={td}>{tarihFmt(f.tarih)}</td>
-                  <td style={{ ...td, fontWeight: 600 }}>{f.faturaNo}</td>
-                  <td style={td}>{f.cariId ? (cariAd.get(f.cariId) ?? "—") : <span style={{ color: "#9ca3af" }}>Carisiz</span>}</td>
-                  <td style={{ ...td, maxWidth: 300, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-                    title={f.satirlar.map((s) => `${urunAd.get(s.product_id ?? "") ?? "Ürün"} ×${s.quantity}`).join(", ")}>
-                    {f.satirlar.map((s) => `${urunAd.get(s.product_id ?? "") ?? "Ürün"} ×${s.quantity}`).join(", ")}
-                  </td>
-                  {!alis && <td style={td}>{odemeEtiket(f.odeme)}</td>}
-                  <td style={{ ...tdSag, fontWeight: 700, color: cfg.renk }}>{paraFmt(f.toplam)}</td>
-                  <td style={{ ...td, whiteSpace: "nowrap" }}>
-                    <button onClick={() => setDetay(f)} style={{ ...btnSmall("#2563eb"), marginRight: 6 }}>Detay</button>
-                    <button onClick={() => setSilinecek(f)} style={btnSmall("#dc2626")}>Sil</button>
-                  </td>
-                </tr>
-              ))}
+              {!yukleniyor && gorunen.map((f) => {
+                const durum = durumOf(f);
+                return (
+                  <tr key={f.grup}>
+                    <td style={td}>{tarihFmt(f.tarih)}</td>
+                    <td style={{ ...td, fontWeight: 600 }}>{f.faturaNo}</td>
+                    <td style={td}>{f.cariId ? (cariAd.get(f.cariId) ?? "—") : <span style={{ color: "#9ca3af" }}>Carisiz</span>}</td>
+                    <td style={{ ...td, maxWidth: 260, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+                      title={f.satirlar.map((s) => `${urunAd.get(s.product_id ?? "") ?? "Ürün"} ×${s.quantity}`).join(", ")}>
+                      {f.satirlar.map((s) => `${urunAd.get(s.product_id ?? "") ?? "Ürün"} ×${s.quantity}`).join(", ")}
+                    </td>
+                    {!alis && <td style={td}>{odemeEtiket(f.odeme)}</td>}
+                    <td style={{ ...tdSag, fontWeight: 700, color: cfg.renk }}>{paraFmt(f.toplam)}</td>
+                    <td style={tdSag}>{paraFmt(f.odenen)}</td>
+                    <td style={{ ...tdSag, fontWeight: 600, color: f.kalan > 0 ? "#dc2626" : "#6b7280" }}>{paraFmt(f.kalan)}</td>
+                    <td style={td}>
+                      <span style={{ background: `${DURUM_RENK[durum]}1a`, color: DURUM_RENK[durum], padding: "2px 10px", borderRadius: 20, fontSize: 11, fontWeight: 700 }}>{durum}</span>
+                    </td>
+                    <td style={{ ...td, whiteSpace: "nowrap" }}>
+                      <button onClick={() => setDetay(f)} style={{ ...btnSmall("#2563eb"), marginRight: 6 }}>Detay</button>
+                      {f.kalan > 0 && f.cariId && (
+                        <Link href={odemeLink(f)} style={{ ...btnSmall(alis ? "#d97706" : "#059669"), textDecoration: "none", display: "inline-block", marginRight: 6 }}>{cfg.odemeBtn}</Link>
+                      )}
+                      <button onClick={() => setSilinecek(f)} style={btnSmall("#dc2626")}>Sil</button>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
             {!yukleniyor && gorunen.length > 0 && (
               <tfoot>
                 <tr>
                   <td colSpan={alis ? 4 : 5} style={{ ...td, fontWeight: 700, textAlign: "right" }}>Toplam ({gorunen.length} fatura)</td>
-                  <td style={{ ...tdSag, fontWeight: 700, color: cfg.renk }}>{paraFmt(genelToplam)}</td>
-                  <td style={td} />
+                  <td style={{ ...tdSag, fontWeight: 700, color: cfg.renk }}>{paraFmt(toplamlar.toplam)}</td>
+                  <td style={{ ...tdSag, fontWeight: 700 }}>{paraFmt(toplamlar.odenen)}</td>
+                  <td style={{ ...tdSag, fontWeight: 700, color: toplamlar.kalan > 0 ? "#dc2626" : "#6b7280" }}>{paraFmt(toplamlar.kalan)}</td>
+                  <td style={td} colSpan={2} />
                 </tr>
               </tfoot>
             )}
           </table>
         </div>
+        <p style={{ fontSize: 12, color: "#9ca3af", marginTop: 10 }}>
+          {alis
+            ? "Fatura kaydedilince ürünler ve adetler stoğa girer, ürünün alış fiyatı güncellenir, tedarikçi cari hesabına alacak yazılır. Ödemeler Muhasebe → Ödemeler'den girilir; faturaya bağlanan ödemeler kalan tutardan otomatik düşer."
+            : "Fatura kaydedilince adetler stoktan düşer, müşteri cari hesabına borç yazılır (peşin ödemede seçilen kasa/banka hesabına girer). Tahsilatlar Muhasebe → Tahsilatlar'dan girilir; faturaya bağlanan tahsilatlar kalan tutardan otomatik düşer."}
+        </p>
       </div>
 
       {formAcik && (
@@ -366,19 +433,25 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
               </Alan>
               {!alis && (
                 <Alan etiket="Ödeme">
-                  <select value={fOdeme} onChange={(e) => setFOdeme(e.target.value)} style={inputStyle}>
+                  <select value={fOdeme} onChange={(e) => odemeDegisti(e.target.value)} style={inputStyle}>
                     {ODEME.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
                   </select>
                 </Alan>
               )}
+              {!alis && fOdeme !== "veresiye" && (
+                <Alan etiket="Kasa / Banka hesabı">
+                  <select value={fKasa} onChange={(e) => setFKasa(e.target.value)} style={inputStyle}>
+                    <option value="">Seçilmedi (kasaya işlenmez)</option>
+                    {kasalar.map((k) => <option key={k.id} value={k.id}>{k.ad}</option>)}
+                  </select>
+                </Alan>
+              )}
             </div>
-
-            {barkodVar && <div style={{ background: "#f9fafb", borderRadius: 10, padding: 12, marginBottom: 10, border: "1px dashed #c7d2fe" }}>
-              <input value={barkod} onChange={(e) => setBarkod(e.target.value)} onKeyDown={barkodEnter} autoComplete="off"
-                placeholder="🔖 Barkodu okutun ve Enter'a basın (ürün satıra eklenir)" aria-label="Barkod"
-                style={{ ...inputStyle, borderColor: "#6366f1" }} />
-              {barkodMesaj && <p style={{ margin: "6px 0 0", fontSize: 12, fontWeight: 600, color: barkodMesaj.ok ? "#059669" : "#dc2626" }}>{barkodMesaj.ok ? "✓" : "✗"} {barkodMesaj.text}</p>}
-            </div>}
+            {!alis && fOdeme !== "veresiye" && kasalar.length === 0 && (
+              <p style={{ fontSize: 12, color: "#b45309", margin: "0 0 10px" }}>
+                Henüz kasa/banka hesabı yok. Peşin satışların kasaya otomatik işlenmesi için önce <Link href="/on-muhasebe/kasa-banka" style={{ color: "#4f46e5" }}>Kasa &amp; Banka</Link> sayfasından bir hesap ekleyin.
+              </p>
+            )}
 
             <div className="table-scroll" style={{ border: "1px solid #e5e7eb", borderRadius: 8, overflow: "visible" }}>
               <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 640 }}>
@@ -386,21 +459,30 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
                   <tr><th style={th}>Ürün</th><th style={{ ...thSag, width: 90 }}>Miktar</th><th style={{ ...thSag, width: 130 }}>Birim fiyat (₺)</th><th style={{ ...thSag, width: 130 }}>Tutar</th><th style={{ ...th, width: 40 }} /></tr>
                 </thead>
                 <tbody>
-                  {kalemler.map((k) => (
-                    <tr key={k.key}>
-                      <td style={td}>
-                        <UrunSecici urunler={urunler} kalem={k} onSec={(u) => urunSec(k.key, u)}
-                          onAra={(v) => kalemGuncelle(k.key, { arama: v, ...(k.urun && v !== k.urun.name ? { urun: null } : {}) })} />
-                      </td>
-                      <td style={td}><input type="number" min={1} step={1} value={k.qty} onChange={(e) => kalemGuncelle(k.key, { qty: e.target.value })} style={{ ...inputStyle, textAlign: "right" }} aria-label="Miktar" /></td>
-                      <td style={td}><input inputMode="decimal" value={k.fiyat} placeholder="0,00" onChange={(e) => kalemGuncelle(k.key, { fiyat: e.target.value })} style={{ ...inputStyle, textAlign: "right" }} aria-label="Birim fiyat" /></td>
-                      <td style={{ ...tdSag, fontWeight: 600 }}>{paraFmt(kalemToplam(k))}</td>
-                      <td style={td}>
-                        <button type="button" aria-label="Satırı sil" onClick={() => setKalemler((l) => (l.length > 1 ? l.filter((x) => x.key !== k.key) : [yeniKalem()]))}
-                          style={{ background: "none", border: "none", color: "#ef4444", cursor: "pointer", fontSize: 16 }}>✕</button>
-                      </td>
-                    </tr>
-                  ))}
+                  {kalemler.map((k) => {
+                    const mevcut = k.urun ? Number(k.urun.stock ?? 0) : null;
+                    const yetersiz = !alis && mevcut !== null && Number(k.qty) > mevcut;
+                    return (
+                      <tr key={k.key}>
+                        <td style={td}>
+                          <UrunSecici urunler={urunler} kalem={k} onSec={(u) => urunSec(k.key, u)}
+                            onAra={(v) => kalemGuncelle(k.key, { arama: v, ...(k.urun && v !== k.urun.name ? { urun: null } : {}) })} />
+                          {mevcut !== null && (
+                            <div style={{ fontSize: 11, marginTop: 3, color: yetersiz ? "#dc2626" : "#6b7280" }}>
+                              Mevcut stok: {mevcut}{yetersiz ? " — yetersiz!" : alis && Number(k.qty) > 0 ? ` → fatura sonrası ${mevcut + Number(k.qty)}` : Number(k.qty) > 0 ? ` → satış sonrası ${mevcut - Number(k.qty)}` : ""}
+                            </div>
+                          )}
+                        </td>
+                        <td style={td}><input type="number" min={1} step={1} value={k.qty} onChange={(e) => kalemGuncelle(k.key, { qty: e.target.value })} style={{ ...inputStyle, textAlign: "right" }} aria-label="Miktar" /></td>
+                        <td style={td}><input inputMode="decimal" value={k.fiyat} placeholder="0,00" onChange={(e) => kalemGuncelle(k.key, { fiyat: e.target.value })} style={{ ...inputStyle, textAlign: "right" }} aria-label="Birim fiyat" /></td>
+                        <td style={{ ...tdSag, fontWeight: 600 }}>{paraFmt(kalemToplam(k))}</td>
+                        <td style={td}>
+                          <button type="button" aria-label="Satırı sil" onClick={() => setKalemler((l) => (l.length > 1 ? l.filter((x) => x.key !== k.key) : [yeniKalem()]))}
+                            style={{ background: "none", border: "none", color: "#ef4444", cursor: "pointer", fontSize: 16 }}>✕</button>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -430,6 +512,7 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
           <div style={{ fontSize: 13, color: "#374151", marginBottom: 12, lineHeight: 1.7 }}>
             <div>{cfg.cari}: <strong>{detay.cariId ? (cariAd.get(detay.cariId) ?? "—") : "Carisiz"}</strong></div>
             <div>Tarih: {tarihFmt(detay.tarih)}{!alis ? ` · Ödeme: ${odemeEtiket(detay.odeme)}` : ""}</div>
+            <div>{alis ? "Ödenen" : "Tahsil edilen"}: <strong>{paraFmt(detay.odenen)}</strong> · Kalan: <strong style={{ color: detay.kalan > 0 ? "#dc2626" : "#059669" }}>{paraFmt(detay.kalan)}</strong></div>
             {detay.notlar && <div>Açıklama: {detay.notlar}</div>}
           </div>
           <div className="table-scroll" style={{ border: "1px solid #e5e7eb", borderRadius: 8 }}>
@@ -448,9 +531,10 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
               <tfoot><tr><td colSpan={3} style={{ ...td, textAlign: "right", fontWeight: 700 }}>Genel toplam</td><td style={{ ...tdSag, fontWeight: 800, color: cfg.renk }}>{paraFmt(detay.toplam)}</td></tr></tfoot>
             </table>
           </div>
-          <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 14 }}>
+          <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 14, flexWrap: "wrap" }}>
             {!alis && <Link href={`/stok/fis/${detay.grup}`} style={{ ...btnGhost, textDecoration: "none" }}>🧾 Fiş</Link>}
             {detay.cariId && <Link href={`/on-muhasebe/cariler/${detay.cariId}`} style={{ ...btnGhost, textDecoration: "none" }}>Cari hesap</Link>}
+            {detay.kalan > 0 && detay.cariId && <Link href={odemeLink(detay)} style={{ ...btnPrimary, background: alis ? "#d97706" : "#059669", textDecoration: "none" }}>{cfg.odemeBtn}</Link>}
             <button onClick={() => setDetay(null)} style={btnPrimary}>Kapat</button>
           </div>
         </Modal>
