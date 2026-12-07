@@ -99,8 +99,8 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     { label: t.menuSatislar, path: "/satislar", icon: BarChart3 },
     ...(isStok ? [] : [{ label: t.menuYeniSatis, path: "/yeni-satis", icon: ShoppingCart }]),
     { label: t.menuRaporlar, path: "/raporlar", icon: FileText },
-    { label: t.menuAbonelik, path: "/abonelik", icon: CreditCard },
   ];
+  const abonelikItem = { label: t.menuAbonelik, path: "/abonelik", icon: CreditCard };
 
   useEffect(() => {
     const checkAuth = async () => {
@@ -219,6 +219,48 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     );
   }
 
+  const renderItem = (item: { label: string; path: string; icon: React.ComponentType<{ size?: number }> }) => {
+    const Icon = item.icon;
+    const isActive = pathname === item.path;
+    return (
+      <Link key={item.path} href={item.path} onClick={handleNavClick} className={navCls(isActive)} style={navLinkStyle(isActive)}>
+        <Icon size={18} />
+        {item.label}
+      </Link>
+    );
+  };
+
+  const muhasebeGrubu = (
+    <>
+              <button
+                type="button"
+                onClick={() => setMuhasebeAcik((a) => !a)}
+                aria-expanded={muhasebeAcik || muhasebeAktif}
+                className={navCls(muhasebeAktif)}
+                style={{ ...navLinkStyle(muhasebeAktif), width: "100%", border: "none", cursor: "pointer", textAlign: "left", font: "inherit", fontSize: 14 }}
+              >
+                <Calculator size={18} />
+                <span style={{ flex: 1 }}>Muhasebe</span>
+                <ChevronDown size={14} style={{ transition: "transform .2s", transform: (muhasebeAcik || muhasebeAktif) ? "rotate(180deg)" : "none" }} />
+              </button>
+              {(muhasebeAcik || muhasebeAktif) && (
+                <div style={{ marginLeft: 14, borderLeft: "1px solid rgba(255,255,255,0.15)", paddingLeft: 6 }}>
+                  {[
+                    { href: "/on-muhasebe/cariler", label: "Cari Hesaplar" },
+                    { href: "/on-muhasebe/tahsilatlar", label: "Tahsilatlar" },
+                    { href: "/on-muhasebe/odemeler", label: "Ödemeler" },
+                    { href: "/on-muhasebe/giderler", label: "Giderler" },
+                    { href: "/on-muhasebe/kasa-banka", label: "Kasa & Banka" },
+                  ].map((s) => (
+                    <Link key={s.href} href={s.href} onClick={handleNavClick} className={navCls(pathname.startsWith(s.href))} style={{ ...navLinkStyle(pathname.startsWith(s.href)), fontSize: 13, padding: "8px 12px" }}>
+                      {s.label}
+                    </Link>
+                  ))}
+                </div>
+              )}
+    </>
+  );
+
   return (
     <div style={{ display: "flex", height: "100vh", background: isStok ? "linear-gradient(135deg,#f5f3ff 0%,#f8fafc 55%,#eef2ff 100%)" : "#f5f5f5", position: "relative" }}>
 
@@ -300,16 +342,9 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
           )}
         </div>
         <nav className={isStok ? (playNavIntro ? "sp-nav-stagger" : "sp-nav-still") : undefined} style={{ flex: 1, padding: "12px 8px", overflowY: "auto" }}>
-          {menuItems.map((item) => {
-            const Icon = item.icon;
-            const isActive = pathname === item.path;
-            return (
-              <Link key={item.path} href={item.path} onClick={handleNavClick} className={navCls(isActive)} style={navLinkStyle(isActive)}>
-                <Icon size={18} />
-                {item.label}
-              </Link>
-            );
-          })}
+          {renderItem(menuItems[0])}
+          {isStok && muhasebeGrubu}
+          {menuItems.slice(1).map(renderItem)}
           {mode === "stok" && (
             <>
               <Link href="/stok/depolar" onClick={handleNavClick} className={navCls(pathname.startsWith("/stok/depolar"))} style={navLinkStyle(pathname.startsWith("/stok/depolar"))}>
@@ -320,32 +355,6 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                 <ClipboardList size={18} />
                 Hareketler
               </Link>
-              <button
-                type="button"
-                onClick={() => setMuhasebeAcik((a) => !a)}
-                aria-expanded={muhasebeAcik || muhasebeAktif}
-                className={navCls(muhasebeAktif)}
-                style={{ ...navLinkStyle(muhasebeAktif), width: "100%", border: "none", cursor: "pointer", textAlign: "left", font: "inherit", fontSize: 14 }}
-              >
-                <Calculator size={18} />
-                <span style={{ flex: 1 }}>Muhasebe</span>
-                <ChevronDown size={14} style={{ transition: "transform .2s", transform: (muhasebeAcik || muhasebeAktif) ? "rotate(180deg)" : "none" }} />
-              </button>
-              {(muhasebeAcik || muhasebeAktif) && (
-                <div style={{ marginLeft: 14, borderLeft: "1px solid rgba(255,255,255,0.15)", paddingLeft: 6 }}>
-                  {[
-                    { href: "/on-muhasebe/cariler", label: "Cari Hesaplar" },
-                    { href: "/on-muhasebe/tahsilatlar", label: "Tahsilatlar" },
-                    { href: "/on-muhasebe/odemeler", label: "Ödemeler" },
-                    { href: "/on-muhasebe/giderler", label: "Giderler" },
-                    { href: "/on-muhasebe/kasa-banka", label: "Kasa & Banka" },
-                  ].map((s) => (
-                    <Link key={s.href} href={s.href} onClick={handleNavClick} className={navCls(pathname.startsWith(s.href))} style={{ ...navLinkStyle(pathname.startsWith(s.href)), fontSize: 13, padding: "8px 12px" }}>
-                      {s.label}
-                    </Link>
-                  ))}
-                </div>
-              )}
               <Link href="/ayarlar" onClick={handleNavClick} className={navCls(pathname === "/ayarlar")} style={navLinkStyle(pathname === "/ayarlar")}>
                 <Settings size={18} />
                 Ayarlar
@@ -427,6 +436,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
               {t.menuAdmin}
             </Link>
           )}
+          {renderItem(abonelikItem)}
         </nav>
         <div style={{ padding: 16, borderTop: "1px solid rgba(255,255,255,0.1)" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
