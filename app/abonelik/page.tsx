@@ -128,9 +128,8 @@ const PLANS: Record<AppMode, Plan[]> = {
       key: "pro",
       name: "Pro",
       color: "#6366f1",
-      price: "2.990 TL + KDV",
-      priceNote: "aylık",
-      contactUs: false,
+      price: "Fiyat Alınız",
+      contactUs: true,
       popular: true,
       features: [
         "100 adet ürüne kadar stok takibi",

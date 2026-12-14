@@ -394,8 +394,8 @@ function Pricing() {
   const plans = [
     {
       name: "Pro",
-      price: "2.990 TL + KDV",
-      note: "aylık",
+      price: null,
+      note: "Size özel teklif",
       color: INDIGO,
       popular: true,
       cta: "Başla",
