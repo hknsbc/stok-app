@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -49,6 +49,9 @@ const WHATSAPP_NUMBER = "905447221935";
 type AuthCache = { email: string | null; userId: string; isSuperAdmin: boolean; tenantId: string | null; companyName: string | null };
 let authCache: AuthCache | null = null;
 let navIntroPlayed = false;
+// Kenar çubuğu durumu sayfalar arasında korunur: her sayfa kendi DashboardLayout'unu yeniden kurduğundan
+// varsayılana dönüp yeniden kayarak açılmasın, menü kaydırma konumu ve açık alt menü kaybolmasın.
+const shell = { sidebarOpen: null as boolean | null, isMobile: false, muhasebeAcik: false, navScroll: 0 };
 
 function WhatsAppIcon() {
   return (
@@ -60,8 +63,8 @@ function WhatsAppIcon() {
 }
 
 export default function DashboardLayout({ children }: DashboardLayoutProps) {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [isMobile, setIsMobile] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(shell.sidebarOpen ?? false);
+  const [isMobile, setIsMobile] = useState(shell.isMobile);
   const [authChecked, setAuthChecked] = useState(authCache !== null);
   const [userEmail, setUserEmail] = useState<string | null>(authCache?.email ?? null);
   const [isSuperAdmin, setIsSuperAdmin] = useState(authCache?.isSuperAdmin ?? false);
@@ -69,8 +72,11 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const [tenantId, setTenantId] = useState<string | null>(authCache?.tenantId ?? null);
   const [companyName, setCompanyName] = useState<string | null>(authCache?.companyName ?? null);
   const [welcome, setWelcome] = useState<"off" | "show" | "out">("off");
-  const [playNavIntro] = useState(() => !navIntroPlayed);
-  const [muhasebeAcik, setMuhasebeAcik] = useState(false);
+  const [muhasebeAcik, setMuhasebeAcik] = useState(shell.muhasebeAcik);
+  const navRef = useRef<HTMLElement>(null);
+  // İlk çizimde kenar çubuğu animasyonsuz yerine oturur (yenilemede içeri kayma görünmesin)
+  const [animar, setAnimar] = useState(false);
+  useEffect(() => { const r = requestAnimationFrame(() => setAnimar(true)); return () => cancelAnimationFrame(r); }, []);
   const pathname = usePathname();
   const router = useRouter();
   const { t, lang } = useLang();
@@ -79,13 +85,21 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const muhasebeAktif = pathname.startsWith("/on-muhasebe") || pathname === "/stok/kasa";
 
   useEffect(() => { navIntroPlayed = true; }, []);
+  // Menü kaydırma konumu sayfa geçişinde korunur
+  useEffect(() => { if (navRef.current) navRef.current.scrollTop = shell.navScroll; }, [authChecked]);
 
   // Detect mobile and set sidebar default
   useEffect(() => {
     const check = () => {
       const mobile = window.innerWidth < 768;
+      const degisti = shell.sidebarOpen === null || mobile !== shell.isMobile;
       setIsMobile(mobile);
+      shell.isMobile = mobile;
+      // Sayfa değişiminde kullanıcının açtığı/kapattığı durum korunur; varsayılan yalnızca ilk kurulumda
+      // veya mobil/masaüstü geçişinde uygulanır.
+      if (!degisti) return;
       setSidebarOpen(!mobile);
+      shell.sidebarOpen = !mobile;
     };
     check();
     window.addEventListener("resize", check);
@@ -181,7 +195,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
 
   // Close sidebar on mobile after navigation
   const handleNavClick = useCallback(() => {
-    if (isMobile) setSidebarOpen(false);
+    if (isMobile) { shell.sidebarOpen = false; setSidebarOpen(false); }
   }, [isMobile]);
 
   const navCls = (active: boolean) => (isStok ? `sp-navitem${active ? " sp-active" : ""}` : undefined);
@@ -235,7 +249,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     <>
               <button
                 type="button"
-                onClick={() => setMuhasebeAcik((a) => !a)}
+                onClick={() => setMuhasebeAcik((a) => { shell.muhasebeAcik = !a; return !a; })}
                 aria-expanded={muhasebeAcik || muhasebeAktif}
                 className={navCls(muhasebeAktif)}
                 style={{ ...navLinkStyle(muhasebeAktif), width: "100%", border: "none", cursor: "pointer", textAlign: "left", font: "inherit", fontSize: 14 }}
@@ -319,12 +333,12 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
           height: "100vh",
           zIndex: 50,
           transform: sidebarOpen ? "translateX(0)" : "translateX(-100%)",
-          transition: "transform 0.28s ease",
+          transition: animar ? "transform 0.28s ease" : "none",
         } : {
           position: "relative",
           transform: sidebarOpen ? "translateX(0)" : "translateX(-240px)",
           marginLeft: sidebarOpen ? 0 : -240,
-          transition: "transform 0.28s ease, margin-left 0.28s ease",
+          transition: animar ? "transform 0.28s ease, margin-left 0.28s ease" : "none",
           overflow: "hidden",
         }),
       }}>
@@ -342,7 +356,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
             </div>
           )}
         </div>
-        <nav className={isStok ? (playNavIntro ? "sp-nav-stagger" : "sp-nav-still") : undefined} style={{ flex: 1, padding: "12px 8px", overflowY: "auto" }}>
+        <nav ref={navRef} onScroll={(e) => { shell.navScroll = e.currentTarget.scrollTop; }} className={isStok ? "sp-nav-still" : undefined} style={{ flex: 1, padding: "12px 8px", overflowY: "auto" }}>
           {renderItem(menuItems[0])}
           {isStok && muhasebeGrubu}
           {menuItems.slice(1).map(renderItem)}
@@ -473,7 +487,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
 
       {/* ── Main content ── */}
       <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden", minWidth: 0 }}>
-        <Header sidebarOpen={sidebarOpen} onToggleSidebar={() => setSidebarOpen(!sidebarOpen)} />
+        <Header sidebarOpen={sidebarOpen} onToggleSidebar={() => { shell.sidebarOpen = !sidebarOpen; setSidebarOpen(!sidebarOpen); }} />
         <div style={{ flex: 1, overflow: "auto", padding: "16px" }} className="main-content">
           <div key={pathname} className={isStok ? "sp-page" : undefined}>
             {children}

@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
+import { createPortal } from "react-dom";
 
 export const COLOR = "#6366f1";
 
@@ -53,11 +54,12 @@ export function Modal({ baslik, onClose, children, genislik = 560 }: {
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
   }, [onClose]);
-  return (
+  // Sayfa içindeki animasyonlu/kaydırılan kapsayıcılar fixed konumu bozup pencereyi kırpmasın: body'ye taşınır
+  const pencere = (
     <div role="dialog" aria-modal="true" aria-label={baslik}
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
-      style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.5)", display: "flex", alignItems: "flex-start", justifyContent: "center", padding: "5vh 16px", zIndex: 1000, overflowY: "auto" }}>
-      <div style={{ background: "white", borderRadius: 14, width: "100%", maxWidth: genislik, padding: 24, boxShadow: "0 20px 60px rgba(0,0,0,0.3)" }}>
+      style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.5)", display: "flex", alignItems: "flex-start", justifyContent: "center", padding: "4vh 16px", zIndex: 1000, overflowY: "auto", overscrollBehavior: "contain" }}>
+      <div style={{ background: "white", borderRadius: 14, width: "100%", maxWidth: genislik, padding: 24, margin: "0 0 4vh", boxShadow: "0 20px 60px rgba(0,0,0,0.3)", boxSizing: "border-box" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
           <h2 style={{ fontSize: 18, fontWeight: 700, margin: 0 }}>{baslik}</h2>
           <button onClick={onClose} aria-label="Kapat" style={{ background: "none", border: "none", fontSize: 22, cursor: "pointer", color: "#666" }}>×</button>
@@ -66,6 +68,7 @@ export function Modal({ baslik, onClose, children, genislik = 560 }: {
       </div>
     </div>
   );
+  return typeof document === "undefined" ? pencere : createPortal(pencere, document.body);
 }
 
 export function Alan({ etiket, children, genis }: { etiket: string; children: React.ReactNode; genis?: boolean }) {
