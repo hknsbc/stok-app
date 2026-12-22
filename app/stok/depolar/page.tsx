@@ -8,7 +8,9 @@ type Warehouse = {
   id: string;
   name: string;
   is_default: boolean;
+  branch_id?: string | null;
 };
+type Sube = { id: string; name: string };
 
 export default function DepolarPage() {
   const [tenantId, setTenantId] = useState<string | null>(null);
@@ -17,6 +19,8 @@ export default function DepolarPage() {
   const [editing, setEditing] = useState<Warehouse | null>(null);
   const [name, setName] = useState("");
   const [isDefault, setIsDefault] = useState(false);
+  const [subeler, setSubeler] = useState<Sube[]>([]);
+  const [subeId, setSubeId] = useState("");
 
   useEffect(() => {
     init();
@@ -29,6 +33,9 @@ export default function DepolarPage() {
     if (!profile?.tenant_id) return;
     setTenantId(profile.tenant_id);
     await fetchWarehouses(profile.tenant_id);
+    // Şubeler tablosu yoksa (migration çalışmadıysa) liste boş kalır ve şube alanı gizlenir
+    const { data: sb } = await supabase.from("branches").select("id, name").eq("is_active", true).order("name");
+    setSubeler((sb ?? []) as Sube[]);
   };
 
   const fetchWarehouses = async (tid: string) => {
@@ -41,12 +48,14 @@ export default function DepolarPage() {
     setShowForm(false);
     setName("");
     setIsDefault(false);
+    setSubeId("");
   };
 
   const handleEdit = (w: Warehouse) => {
     setEditing(w);
     setName(w.name);
     setIsDefault(w.is_default);
+    setSubeId(w.branch_id ?? "");
     setShowForm(true);
   };
 
@@ -60,9 +69,9 @@ export default function DepolarPage() {
     }
 
     if (editing) {
-      await supabase.from("warehouses").update({ name, is_default: isDefault }).eq("id", editing.id);
+      await supabase.from("warehouses").update({ name, is_default: isDefault, ...(subeler.length ? { branch_id: subeId || null } : {}) }).eq("id", editing.id);
     } else {
-      await supabase.from("warehouses").insert({ tenant_id: tenantId, name, is_default: isDefault });
+      await supabase.from("warehouses").insert({ tenant_id: tenantId, name, is_default: isDefault, ...(subeler.length && subeId ? { branch_id: subeId } : {}) });
     }
     await fetchWarehouses(tenantId);
     resetForm();
@@ -112,6 +121,12 @@ export default function DepolarPage() {
               required
               style={{ padding: 10, border: "1px solid #ccc", borderRadius: 6, fontSize: 14 }}
             />
+            {subeler.length > 0 && (
+              <select value={subeId} onChange={(e) => setSubeId(e.target.value)} aria-label="Şube" style={{ padding: 10, border: "1px solid #ccc", borderRadius: 6, fontSize: 14 }}>
+                <option value="">Şube seçilmedi</option>
+                {subeler.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+              </select>
+            )}
             <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "#555", cursor: "pointer" }}>
               <input type="checkbox" checked={isDefault} onChange={(e) => setIsDefault(e.target.checked)} />
               Varsayılan depo (yeni ürünler ve satış/alışlarda ön seçili olur)
@@ -132,6 +147,7 @@ export default function DepolarPage() {
             <thead>
               <tr>
                 <th style={{ borderBottom: "1px solid #eee", padding: 12, textAlign: "left" }}>Depo Adı</th>
+                <th style={{ borderBottom: "1px solid #eee", padding: 12, textAlign: "left" }}>Şube</th>
                 <th style={{ borderBottom: "1px solid #eee", padding: 12, textAlign: "left" }}>Durum</th>
                 <th style={{ borderBottom: "1px solid #eee", padding: 12, textAlign: "left" }}>İşlem</th>
               </tr>
@@ -140,6 +156,7 @@ export default function DepolarPage() {
               {warehouses.map((w) => (
                 <tr key={w.id}>
                   <td style={{ padding: 12, fontWeight: 500 }}>{w.name}</td>
+                  <td style={{ padding: 12, fontSize: 13, color: "#555" }}>{subeler.find((b) => b.id === w.branch_id)?.name ?? "—"}</td>
                   <td style={{ padding: 12 }}>
                     {w.is_default && (
                       <span style={{ background: "#ede9fe", color: "#6366f1", padding: "2px 10px", borderRadius: 20, fontSize: 12, fontWeight: 600 }}>
@@ -159,7 +176,7 @@ export default function DepolarPage() {
               ))}
               {warehouses.length === 0 && (
                 <tr>
-                  <td colSpan={3} style={{ padding: 28, textAlign: "center", color: "#aaa" }}>
+                  <td colSpan={4} style={{ padding: 28, textAlign: "center", color: "#aaa" }}>
                     Henüz depo yok.
                   </td>
                 </tr>

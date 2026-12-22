@@ -11,10 +11,11 @@ import StokForm from "@/components/stok/StokForm";
 import StokListesi from "@/components/stok/StokListesi";
 
 describe("Stok ekranları (stok modu)", () => {
-  it("liste: yalnız stok no, stok adı, adet, fiyat, KDV; barkod yok", () => {
+  it("liste: stok kartı sütunları (stok no, ad, kategori, adet, min., alış/satış, KDV)", () => {
     const html = renderToString(createElement(StokListesi));
-    for (const baslik of ["Stok No", "Stok Adı", "Adet", "Fiyat", "KDV"]) expect(html).toContain(`>${baslik}<`);
-    for (const yok of ["Barkod", "Kategori", "Depo", "Alış fiyatı", "Min"]) expect(html).not.toContain(yok);
+    for (const baslik of ["Stok No", "Stok Adı", "Kategori", "Adet", "Min.", "Alış", "Satış", "KDV"]) expect(html).toContain(`>${baslik}<`);
+    expect(html).toContain("Stok Kartı Tanımla");
+    expect(html).toContain("Sadece kritik stok");
   });
 
   it("form: ilk çizimde yükleniyor durumu", () => {

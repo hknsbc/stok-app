@@ -1,12 +1,13 @@
 "use client";
 import Link from "next/link";
-import { Users, Package, TrendingUp, BadgeCheck, ArrowRight, AlertTriangle } from "lucide-react";
+import { Users, Package, TrendingUp, BadgeCheck, ArrowRight, AlertTriangle, PackagePlus, ShoppingCart, Truck, Wallet, Building2, FileText } from "lucide-react";
 import WarehouseScene from "./WarehouseScene";
 import { Reveal, CountUp, SpotCard, ParticleField, SplitWords } from "./motion";
 import { greeting } from "./greeting";
 import MuhasebeKartlari from "./MuhasebeKartlari";
 
 type Kritik = { id: string; name: string; stock: number; min_stock: number };
+export type SonSiparis = { grup: string; no: string; tarih: string; cari: string; toplam: number; eFatura: string };
 
 export type StokHomeProps = {
   lang: string;
@@ -17,6 +18,9 @@ export type StokHomeProps = {
   lisansDurumu: string;
   lisansAktif: boolean;
   kritikUrunler: Kritik[];
+  sonSiparisler: SonSiparis[];
+  eFaturaBekleyen: number;
+  subeSayisi: number | null;
   labels: {
     totalCustomers: string; stockValue: string; monthlySales: string; licenseLabel: string;
     menuCari: string; customerDesc: string; menuStok: string; stockDesc: string;
@@ -132,6 +136,66 @@ export default function StokHome(p: StokHomeProps) {
           );
         })}
       </div>
+
+      {/* Hızlı işlemler */}
+      <Reveal>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 24 }}>
+          {[
+            { href: "/satislar", t: p.lang === "tr" ? "Sipariş Oluştur" : "Create Order", icon: ShoppingCart, c: GREEN },
+            { href: "/stok/ekle", t: p.lang === "tr" ? "Stok Kartı Tanımla" : "New Stock Card", icon: PackagePlus, c: "#0EA5E9" },
+            { href: "/alislar", t: p.lang === "tr" ? "Alış Faturası" : "Purchase Invoice", icon: Truck, c: "#D97706" },
+            { href: "/on-muhasebe/tahsilatlar", t: p.lang === "tr" ? "Tahsilat Al" : "Collect Payment", icon: Wallet, c: "#6366F1" },
+            { href: "/stok/subeler", t: p.lang === "tr" ? "Şubeler" : "Branches", icon: Building2, c: "#7C3AED" },
+          ].map((a) => {
+            const Icon = a.icon;
+            return (
+              <Link key={a.href} href={a.href} className="sp-card" style={{ display: "inline-flex", alignItems: "center", gap: 8, textDecoration: "none", background: "white", color: "#1E1B4B", padding: "10px 16px", borderRadius: 12, fontSize: 14, fontWeight: 700, boxShadow: "0 2px 10px rgba(30,27,75,0.07)", borderLeft: `3px solid ${a.c}` }}>
+                <Icon size={16} color={a.c} /> {a.t}
+              </Link>
+            );
+          })}
+        </div>
+      </Reveal>
+
+      {/* Son siparişler */}
+      <Reveal>
+        <div style={{ background: "white", borderRadius: 18, boxShadow: "0 2px 14px rgba(30,27,75,0.07)", padding: 20, marginBottom: 24 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+            <h2 style={{ fontSize: 17, fontWeight: 800, margin: 0, color: "#1E1B4B", display: "flex", alignItems: "center", gap: 8 }}>
+              <FileText size={18} color="#6366F1" /> {p.lang === "tr" ? "Son Siparişler" : "Recent Orders"}
+            </h2>
+            <span style={{ fontSize: 12, color: "#6B7280" }}>
+              {p.eFaturaBekleyen > 0
+                ? <Link href="/satislar" style={{ color: "#7C3AED", fontWeight: 700, textDecoration: "none" }}>{p.eFaturaBekleyen} {p.lang === "tr" ? "siparişin e-faturası kesilmedi" : "orders without e-invoice"}</Link>
+                : (p.lang === "tr" ? "Bekleyen e-fatura yok" : "No pending e-invoices")}
+              {p.subeSayisi === 0 && <> · <Link href="/stok/subeler" style={{ color: "#D97706", fontWeight: 700, textDecoration: "none" }}>{p.lang === "tr" ? "Şube adresi ekleyin" : "Add a branch address"}</Link></>}
+            </span>
+          </div>
+          {p.sonSiparisler.length === 0 ? (
+            <p style={{ color: "#9CA3AF", fontSize: 13, margin: 0 }}>{p.lang === "tr" ? "Henüz sipariş yok." : "No orders yet."}</p>
+          ) : (
+            <div className="table-scroll">
+              <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 480 }}>
+                <tbody>
+                  {p.sonSiparisler.map((o) => (
+                    <tr key={o.grup}>
+                      <td style={{ padding: "8px 6px", fontSize: 13, fontWeight: 600 }}>{o.no}</td>
+                      <td style={{ padding: "8px 6px", fontSize: 13, color: "#6B7280" }}>{o.tarih}</td>
+                      <td style={{ padding: "8px 6px", fontSize: 13 }}>{o.cari}</td>
+                      <td style={{ padding: "8px 6px", fontSize: 13, fontWeight: 700, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{o.toplam.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺</td>
+                      <td style={{ padding: "8px 6px", fontSize: 11, textAlign: "right" }}>
+                        <span style={{ color: o.eFatura === "gonderildi" ? "#7C3AED" : o.eFatura === "hata" ? "#DC2626" : "#9CA3AF", fontWeight: 700 }}>
+                          {o.eFatura === "gonderildi" ? "E-Fatura ✓" : o.eFatura === "hata" ? "E-Fatura hata" : "E-Fatura yok"}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </Reveal>
 
       {/* Muhasebe özeti */}
       <MuhasebeKartlari />

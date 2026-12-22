@@ -236,7 +236,7 @@ function Hero() {
 // ── MARQUEE ───────────────────────────────────────────────────────────────────
 
 function Marquee() {
-  const items = ["Stok Takibi", "Cari Hesap", "Muhasebe", "Çoklu Depo", "Alış Faturası", "Satış Faturası", "KDV Hesabı", "Tahsilat & Ödeme", "Gider Takibi", "Kasa & Banka", "Cari Ekstre", "Kritik Stok Uyarısı", "Kâr-Zarar Raporu", "Mobil Uyumlu"];
+  const items = ["Stok Takibi", "Cari Hesap", "Muhasebe", "Çoklu Depo", "Alış Faturası", "Satış Siparişi", "E-Fatura", "Şube Yönetimi", "KDV Hesabı", "Tahsilat & Ödeme", "Gider Takibi", "Kasa & Banka", "Cari Ekstre", "Kritik Stok Uyarısı", "Kâr-Zarar Raporu", "Mobil Uyumlu"];
   const row = [...items, ...items];
   return (
     <div style={{ background: WHITE, borderTop: "1px solid #E0E7FF", borderBottom: "1px solid #E0E7FF", overflow: "hidden", padding: "16px 0", maskImage: "linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent)", WebkitMaskImage: "linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent)" }}>
@@ -292,8 +292,8 @@ function Features() {
     },
     {
       icon: ICON_FATURA,
-      title: "Alış & Satış Faturaları",
-      desc: "Cari, ürün, adet ve fiyatı girin; KDV otomatik hesaplansın. Alış faturası stoğa girer, satış faturası stoktan düşer, tutar cari hesaba ve kasaya işlenir.",
+      title: "Alış Faturası & Satış Siparişi",
+      desc: "Cari, ürün, adet ve fiyatı girin; KDV otomatik hesaplansın. Alış faturası stoğa girer, satış siparişi stoktan düşer, tutar cari hesaba ve kasaya işlenir; e-fatura entegrasyonuyla siparişten e-fatura kesersiniz.",
       bg: "#F0F9FF", border: "#7DD3FC",
     },
     {

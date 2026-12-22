@@ -21,8 +21,8 @@ describe("FaturaSayfasi (ilk çizim)", () => {
 
   it("satış faturaları: başlık ve ödeme sütunu", () => {
     const html = renderToString(createElement(FaturaSayfasi, { tur: "satis" }));
-    expect(html).toContain("Satış Faturaları");
-    expect(html).toContain("Yeni Satış Faturası");
+    expect(html).toContain("Satış Siparişleri");
+    expect(html).toContain("Sipariş Oluştur");
     expect(html).toContain("Müşteri");
     expect(html).toContain("Ödeme");
   });

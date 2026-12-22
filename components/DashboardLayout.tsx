@@ -28,6 +28,7 @@ import {
   Wallet,
   CalendarCheck,
   Warehouse,
+  Building2,
   Calculator,
   ChevronDown,
 } from "lucide-react";
@@ -96,7 +97,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     { label: t.menuCari, path: "/cari", icon: Users },
     { label: t.menuStok, path: "/stok", icon: Package },
     { label: isStok ? (lang === "tr" ? "Alış Faturaları" : "Purchase Invoices") : t.menuAlislar, path: "/alislar", icon: Truck },
-    { label: isStok ? (lang === "tr" ? "Satış Faturaları" : "Sales Invoices") : t.menuSatislar, path: "/satislar", icon: BarChart3 },
+    { label: isStok ? (lang === "tr" ? "Satış Siparişleri" : "Sales Orders") : t.menuSatislar, path: "/satislar", icon: BarChart3 },
     ...(isStok ? [] : [{ label: t.menuYeniSatis, path: "/yeni-satis", icon: ShoppingCart }]),
     { label: t.menuRaporlar, path: "/raporlar", icon: FileText },
   ];
@@ -350,6 +351,10 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
               <Link href="/stok/depolar" onClick={handleNavClick} className={navCls(pathname.startsWith("/stok/depolar"))} style={navLinkStyle(pathname.startsWith("/stok/depolar"))}>
                 <Warehouse size={18} />
                 Depolar
+              </Link>
+              <Link href="/stok/subeler" onClick={handleNavClick} className={navCls(pathname === "/stok/subeler")} style={navLinkStyle(pathname === "/stok/subeler")}>
+                <Building2 size={18} />
+                Şubeler
               </Link>
               <Link href="/stok/hareketler" onClick={handleNavClick} className={navCls(pathname === "/stok/hareketler")} style={navLinkStyle(pathname === "/stok/hareketler")}>
                 <ClipboardList size={18} />

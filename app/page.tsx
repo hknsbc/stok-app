@@ -9,7 +9,7 @@ import PetLandingPage from "@/components/pet/PetLandingPage";
 import VetLandingPage from "@/components/vet/VetLandingPage";
 import StokLandingPage from "@/components/stok/StokLandingPage";
 import MarineLandingPage from "@/components/marine/MarineLandingPage";
-import StokHome from "@/components/stok/StokHome";
+import StokHome, { type SonSiparis } from "@/components/stok/StokHome";
 
 export default function Page() {
   const { mode } = useMode();
@@ -47,6 +47,9 @@ function AnaSayfa() {
   const [lisansDurumu, setLisansDurumu] = useState<string>("...");
   const [firmaAdi, setFirmaAdi] = useState<string | null>(null);
   const [kritikUrunler, setKritikUrunler] = useState<KritikUrun[]>([]);
+  const [sonSiparisler, setSonSiparisler] = useState<SonSiparis[]>([]);
+  const [eFaturaBekleyen, setEFaturaBekleyen] = useState(0);
+  const [subeSayisi, setSubeSayisi] = useState<number | null>(null);
 
   const fetchStats = useCallback(async (tid: string) => {
     const now = new Date();
@@ -78,6 +81,29 @@ function AnaSayfa() {
       const toplam = satisRes.data.reduce((acc, s) => acc + Number(s.total || 0), 0);
       setBuAySatis(toplam);
     }
+
+    // Son siparişler (sale_group_id bazında) ve e-faturası kesilmemiş sipariş sayısı. Migration çalışmadan
+    // önce sorgu hata verirse ana sayfa bozulmasın.
+    const [{ data: sat, error: satErr }, { count: subeCount }] = await Promise.all([
+      supabase.from("sales").select("sale_group_id, invoice_no, date, customer_id, total, vat_amount, einvoice_status")
+        .eq("tenant_id", tid).not("sale_group_id", "is", null).order("created_at", { ascending: false }).limit(400),
+      supabase.from("branches").select("id", { count: "exact", head: true }).eq("tenant_id", tid),
+    ]);
+    setSubeSayisi(subeCount ?? null);
+    if (satErr || !sat) return;
+    const gruplar = new Map<string, { no: string; tarih: string; cariId: string | null; toplam: number; eFatura: string }>();
+    for (const s of sat) {
+      const g = String(s.sale_group_id);
+      const mevcut = gruplar.get(g) ?? { no: (s.invoice_no as string | null)?.trim() || g.slice(0, 8).toUpperCase(), tarih: String(s.date).split("-").reverse().join("."), cariId: s.customer_id as string | null, toplam: 0, eFatura: String(s.einvoice_status ?? "yok") };
+      mevcut.toplam += Number(s.total || 0) + Number(s.vat_amount || 0);
+      gruplar.set(g, mevcut);
+    }
+    setEFaturaBekleyen([...gruplar.values()].filter((g) => g.cariId && g.eFatura !== "gonderildi").length);
+    const son = [...gruplar.entries()].slice(0, 5);
+    const cariIds = [...new Set(son.map(([, g]) => g.cariId).filter((x): x is string => !!x))];
+    const { data: cariler } = cariIds.length ? await supabase.from("customers").select("id, name").in("id", cariIds) : { data: [] };
+    const cariAd = new Map((cariler ?? []).map((c) => [c.id as string, c.name as string]));
+    setSonSiparisler(son.map(([grup, g]) => ({ grup, no: g.no, tarih: g.tarih, cari: g.cariId ? (cariAd.get(g.cariId) ?? "—") : "Carisiz", toplam: g.toplam, eFatura: g.eFatura })));
   }, []);
 
   useEffect(() => {
@@ -142,10 +168,13 @@ function AnaSayfa() {
           lisansDurumu={lisansDurumu}
           lisansAktif={lisansDurumu.startsWith(t.statusActive)}
           kritikUrunler={kritikUrunler}
+          sonSiparisler={sonSiparisler}
+          eFaturaBekleyen={eFaturaBekleyen}
+          subeSayisi={subeSayisi}
           labels={{
             totalCustomers: t.totalCustomers, stockValue: t.stockValue, monthlySales: t.monthlySales, licenseLabel: t.licenseLabel,
             menuCari: t.menuCari, customerDesc: t.customerDesc, menuStok: t.menuStok, stockDesc: t.stockDesc,
-            menuSatislar: lang === "tr" ? "Satış Faturaları" : "Sales Invoices", salesDesc: lang === "tr" ? "Satış faturalarını girin ve takip edin" : "Enter and track sales invoices", open: t.open,
+            menuSatislar: lang === "tr" ? "Satış Siparişleri" : "Sales Orders", salesDesc: lang === "tr" ? "Sipariş oluşturun, stoktan düşün, e-fatura kesin" : "Create orders, deduct stock, issue e-invoices", open: t.open,
           }}
         />
       </DashboardLayout>

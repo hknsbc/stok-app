@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import DashboardLayout from "@/components/DashboardLayout";
+import EFaturaAyari from "@/components/ayarlar/EFaturaAyari";
 
 type Job = {
   id: string; operation: "backup" | "restore"; trigger: "manual" | "cron"; status: "running" | "success" | "failed";
@@ -159,6 +160,8 @@ export default function Ayarlar() {
             {msg.text}
           </div>
         )}
+
+        <EFaturaAyari />
 
         <section style={card}>
           <h2 style={{ fontSize: 18, fontWeight: 700, marginBottom: 14 }}>☁️ Google Drive Entegrasyonu</h2>

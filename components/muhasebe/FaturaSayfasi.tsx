@@ -20,10 +20,10 @@ const CFG = {
     silOnay: "Bu alış faturası silinecek ve tedarikçi bakiyesi güncellenecek. Stok miktarı otomatik düzeltilmez; gerekirse Stok sayfasından düzeltin.",
   },
   satis: {
-    tablo: "sales", grup: "sale_group_id", baslik: "Satış Faturaları", yeni: "Yeni Satış Faturası",
-    cari: "Müşteri", bos: "Bu dönemde satış faturası yok.", renk: "#059669",
+    tablo: "sales", grup: "sale_group_id", baslik: "Satış Siparişleri", yeni: "Sipariş Oluştur",
+    cari: "Müşteri", bos: "Bu dönemde satış siparişi yok.", renk: "#059669",
     odemeTablo: "tahsilatlar", odemeKolon: "satis_group_id", odemeSayfa: "tahsilatlar", odemeBtn: "Tahsilat Al",
-    silOnay: "Bu satış faturası silinecek ve müşteri bakiyesi güncellenecek. Stok miktarı otomatik düzeltilmez; gerekirse Stok sayfasından düzeltin.",
+    silOnay: "Bu satış siparişi silinecek ve müşteri bakiyesi güncellenecek. Stok miktarı otomatik düzeltilmez; gerekirse Stok sayfasından düzeltin.",
   },
 } as const;
 
@@ -34,7 +34,7 @@ const odemeEtiket = (v: string | null | undefined) => ODEME.find((o) => o.v === 
 // Peşin ödeme türüne uygun hesap türü: nakit → kasa, banka → banka, kredi kartı → pos
 const HESAP_TURU: Record<string, string> = { nakit: "kasa", banka: "banka", kredi_kart: "pos" };
 
-type Urun = { id: string; stock_no?: string | null; name: string; price: number; selling_price: number; stock?: number | null; vat_rate?: number | null };
+type Urun = { id: string; stock_no?: string | null; name: string; price: number; selling_price: number; stock?: number | null; vat_rate?: number | null; barcode?: string | null; is_active?: boolean | null };
 type Cari = { id: string; name: string };
 type Depo = { id: string; name: string; is_default: boolean };
 type Kasa = { id: string; ad: string; tur: string };
@@ -42,10 +42,12 @@ type Satir = {
   id: string; product_id: string | null; customer_id: string | null; quantity: number; price: number; total: number;
   date: string; notes: string | null; invoice_no?: string | null; payment_method?: string | null; created_at: string;
   vat_rate?: number | null; vat_amount?: number | null;
+  einvoice_status?: string | null; einvoice_no?: string | null; einvoice_error?: string | null;
 };
 type Fatura = {
   grup: string; tarih: string; cariId: string | null; faturaNo: string; odeme: string | null; notlar: string | null;
   satirlar: Satir[]; matrah: number; kdv: number; toplam: number; odenen: number; kalan: number; olusturma: string;
+  eFatura: string; eFaturaNo: string | null; eFaturaHata: string | null;
 };
 type Kalem = { key: number; urun: Urun | null; arama: string; qty: string; fiyat: string; kdv: string };
 const KDV_ORANLARI = ["0", "1", "10", "20"];
@@ -54,6 +56,19 @@ const virgul = (n: number) => String(n).replace(".", ",");
 const durumOf = (f: Fatura) => (f.kalan <= 0 ? "Ödendi" : f.odenen > 0 ? "Kısmi" : "Açık");
 const DURUM_RENK = { Ödendi: "#059669", Kısmi: "#d97706", Açık: "#dc2626" } as const;
 
+const EFATURA_RENK: Record<string, [string, string]> = {
+  yok: ["#6b7280", "Kesilmedi"], gonderildi: ["#7c3aed", "Gönderildi"], hata: ["#dc2626", "Hata"],
+};
+function EFaturaRozet({ f }: { f: Fatura }) {
+  const [renk, etiket] = EFATURA_RENK[f.eFatura] ?? EFATURA_RENK.yok;
+  return (
+    <span title={f.eFatura === "hata" ? (f.eFaturaHata ?? "") : (f.eFaturaNo ?? "")}
+      style={{ background: `${renk}1a`, color: renk, padding: "2px 10px", borderRadius: 20, fontSize: 11, fontWeight: 700, whiteSpace: "nowrap" }}>
+      {etiket}{f.eFatura === "gonderildi" && f.eFaturaNo ? ` · ${f.eFaturaNo}` : ""}
+    </span>
+  );
+}
+
 function UrunSecici({ urunler, kalem, onSec, onAra }: {
   urunler: Urun[]; kalem: Kalem; onSec: (u: Urun) => void; onAra: (v: string) => void;
 }) {
@@ -61,7 +76,7 @@ function UrunSecici({ urunler, kalem, onSec, onAra }: {
   const sonuc = useMemo(() => {
     const q = kalem.arama.trim().toLocaleLowerCase("tr-TR");
     const liste = q
-      ? urunler.filter((u) => u.name.toLocaleLowerCase("tr-TR").includes(q) || (u.stock_no ?? "").toLocaleLowerCase("tr-TR").includes(q))
+      ? urunler.filter((u) => u.name.toLocaleLowerCase("tr-TR").includes(q) || (u.stock_no ?? "").toLocaleLowerCase("tr-TR").includes(q) || (u.barcode ?? "").toLocaleLowerCase("tr-TR").includes(q))
       : urunler;
     return liste.slice(0, 8);
   }, [urunler, kalem.arama]);
@@ -69,7 +84,7 @@ function UrunSecici({ urunler, kalem, onSec, onAra }: {
   return (
     <div style={{ position: "relative", minWidth: 220 }}>
       <input
-        value={kalem.arama} placeholder="Stok no veya ürün adı ara" aria-label="Ürün"
+        value={kalem.arama} placeholder="Stok no, barkod veya ürün adı ara" aria-label="Ürün"
         onChange={(e) => { onAra(e.target.value); setAcik(true); }}
         onFocus={() => setAcik(true)} onBlur={() => setTimeout(() => setAcik(false), 150)}
         style={{ ...inputStyle, borderColor: kalem.urun ? "#10b981" : "#ccc" }}
@@ -123,6 +138,7 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
 
   const [detay, setDetay] = useState<Fatura | null>(null);
   const [silinecek, setSilinecek] = useState<Fatura | null>(null);
+  const [eFaturaGrup, setEFaturaGrup] = useState<string | null>(null); // e-fatura kesilen sipariş
   const [siliniyor, setSiliniyor] = useState(false);
 
   const istekNo = useRef(0); // hızlı filtre değişiminde eski yanıt yenisini ezmesin
@@ -183,6 +199,8 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
     odemeleriYukle();
   }, [urunleriYukle, odemeleriYukle]);
 
+  // Pasif stok kartları yeni fatura/siparişte seçilemez (eski kayıtlarda adları görünmeye devam eder)
+  const aktifUrunler = useMemo(() => urunler.filter((u) => u.is_active !== false), [urunler]);
   const cariAd = useMemo(() => new Map(cariler.map((c) => [c.id, c.name])), [cariler]);
   const urunAd = useMemo(() => new Map(urunler.map((u) => [u.id, u.name])), [urunler]);
 
@@ -194,7 +212,8 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
       let f = m.get(g);
       if (!f) {
         f = { grup: g, tarih: s.date, cariId: s.customer_id, faturaNo: s.invoice_no?.trim() || g.slice(0, 8).toUpperCase(),
-          odeme: s.payment_method ?? null, notlar: s.notes, satirlar: [], matrah: 0, kdv: 0, toplam: 0, odenen: 0, kalan: 0, olusturma: s.created_at };
+          odeme: s.payment_method ?? null, notlar: s.notes, satirlar: [], matrah: 0, kdv: 0, toplam: 0, odenen: 0, kalan: 0, olusturma: s.created_at,
+          eFatura: s.einvoice_status ?? "yok", eFaturaNo: s.einvoice_no ?? null, eFaturaHata: s.einvoice_error ?? null };
         m.set(g, f);
       }
       f.satirlar.push(s);
@@ -271,7 +290,7 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
     setFormHata(null);
     if (!fTarih) return setFormHata("Tarih zorunludur.");
     if (alis && !fCariId) return setFormHata("Alış faturası için tedarikçi (cari) seçiniz.");
-    if (!alis && fOdeme === "veresiye" && !fCariId) return setFormHata("Veresiye satış için müşteri (cari) seçiniz.");
+    if (!alis && fOdeme === "veresiye" && !fCariId) return setFormHata("Veresiye sipariş için müşteri (cari) seçiniz.");
 
     const dolu = kalemler.filter((k) => k.urun || k.arama.trim());
     if (dolu.length === 0) return setFormHata("En az bir ürün satırı ekleyiniz.");
@@ -324,7 +343,7 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
     setFormAcik(false);
     setBasari(alis
       ? `Alış faturası kaydedildi. ${dolu.length} kalem, toplam ${toplamAdet} adet stoğa girdi; tedarikçiye ödenecek tutar ${paraFmt(formToplam)} (KDV dahil) cari hesabına işlendi.`
-      : `Satış faturası kaydedildi. ${dolu.length} kalem, toplam ${toplamAdet} adet stoktan düşüldü; ${fOdeme === "veresiye" ? `müşteriden tahsil edilecek ${paraFmt(formToplam)} (KDV dahil) cari hesabına işlendi.` : fKasa ? `${paraFmt(formToplam)} (KDV dahil) seçilen kasa/banka hesabına işlendi.` : "ödeme peşin olarak kaydedildi."}`);
+      : `Satış siparişi oluşturuldu. ${dolu.length} kalem, toplam ${toplamAdet} adet stoktan düşüldü; ${fOdeme === "veresiye" ? `müşteriden tahsil edilecek ${paraFmt(formToplam)} (KDV dahil) cari hesabına işlendi.` : fKasa ? `${paraFmt(formToplam)} (KDV dahil) seçilen kasa/banka hesabına işlendi.` : "ödeme peşin olarak kaydedildi."}`);
     setTimeout(() => setBasari(null), 9000);
     yukle(); urunleriYukle(); odemeleriYukle();
   };
@@ -338,10 +357,30 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
     if (error) setHata(hataMesaji(error)); else { yukle(); odemeleriYukle(); }
   };
 
+  // Siparişe göre e-fatura keser: entegrasyon ayarları sunucuda tutulur, istek oturum jetonuyla yapılır.
+  const eFaturaKes = async (f: Fatura) => {
+    setEFaturaGrup(f.grup); setHata(null);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) { setHata("Oturum bulunamadı. Lütfen yeniden giriş yapın."); return; }
+      const res = await fetch("/api/einvoice/issue", {
+        method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify({ saleGroupId: f.grup }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) { setHata(json.error ?? "E-fatura kesilemedi."); }
+      else { setBasari(`E-fatura entegrasyona gönderildi${json.no ? ` (fatura no: ${json.no})` : ""}.`); setTimeout(() => setBasari(null), 9000); }
+      setDetay(null);
+      yukle();
+    } finally {
+      setEFaturaGrup(null);
+    }
+  };
+
   const odemeLink = (f: Fatura) =>
     `/on-muhasebe/${cfg.odemeSayfa}?yeni=1&cari=${f.cariId}&baglanti=${f.grup}&tutar=${f.kalan}`;
 
-  const kolon = alis ? 11 : 12;
+  const kolon = alis ? 11 : 13;
 
   return (
     <DashboardLayout>
@@ -366,19 +405,19 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
               {cariler.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </Alan>
-          <Alan etiket="Ara"><input placeholder="Fatura no veya cari" value={ara} onChange={(e) => setAra(e.target.value)} style={inputStyle} /></Alan>
+          <Alan etiket="Ara"><input placeholder={alis ? "Fatura no veya cari" : "Sipariş no veya cari"} value={ara} onChange={(e) => setAra(e.target.value)} style={inputStyle} /></Alan>
         </div>
 
         <HataKutusu mesaj={hata} />
 
         <div className="table-scroll" style={kart}>
-          <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 1240 }}>
+          <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 1340 }}>
             <thead>
               <tr>
-                <th style={th}>Tarih</th><th style={th}>Fatura no</th><th style={th}>{cfg.cari}</th><th style={th}>Kalemler</th>
+                <th style={th}>Tarih</th><th style={th}>{alis ? "Fatura no" : "Sipariş no"}</th><th style={th}>{cfg.cari}</th><th style={th}>Kalemler</th>
                 {!alis && <th style={th}>Ödeme</th>}
                 <th style={thSag}>Matrah</th><th style={thSag}>KDV</th><th style={thSag}>Genel toplam</th><th style={thSag}>{alis ? "Ödenen" : "Tahsil"}</th><th style={thSag}>Kalan</th>
-                <th style={th}>Durum</th><th style={th}>İşlem</th>
+                <th style={th}>Durum</th>{!alis && <th style={th}>E-Fatura</th>}<th style={th}>İşlem</th>
               </tr>
             </thead>
             <tbody>
@@ -404,8 +443,14 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
                     <td style={td}>
                       <span style={{ background: `${DURUM_RENK[durum]}1a`, color: DURUM_RENK[durum], padding: "2px 10px", borderRadius: 20, fontSize: 11, fontWeight: 700 }}>{durum}</span>
                     </td>
+                    {!alis && <td style={td}><EFaturaRozet f={f} /></td>}
                     <td style={{ ...td, whiteSpace: "nowrap" }}>
                       <button onClick={() => setDetay(f)} style={{ ...btnSmall("#2563eb"), marginRight: 6 }}>Detay</button>
+                      {!alis && f.eFatura !== "gonderildi" && f.cariId && (
+                        <button onClick={() => eFaturaKes(f)} disabled={eFaturaGrup === f.grup} style={{ ...btnSmall("#7c3aed"), marginRight: 6, opacity: eFaturaGrup === f.grup ? 0.6 : 1 }}>
+                          {eFaturaGrup === f.grup ? "Gönderiliyor…" : "E-Fatura Kes"}
+                        </button>
+                      )}
                       {f.kalan > 0 && f.cariId && (
                         <Link href={odemeLink(f)} style={{ ...btnSmall(alis ? "#d97706" : "#059669"), textDecoration: "none", display: "inline-block", marginRight: 6 }}>{cfg.odemeBtn}</Link>
                       )}
@@ -418,13 +463,13 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
             {!yukleniyor && gorunen.length > 0 && (
               <tfoot>
                 <tr>
-                  <td colSpan={alis ? 4 : 5} style={{ ...td, fontWeight: 700, textAlign: "right" }}>Toplam ({gorunen.length} fatura)</td>
+                  <td colSpan={alis ? 4 : 5} style={{ ...td, fontWeight: 700, textAlign: "right" }}>Toplam ({gorunen.length} {alis ? "fatura" : "sipariş"})</td>
                   <td style={{ ...tdSag, fontWeight: 700 }}>{paraFmt(toplamlar.matrah)}</td>
                   <td style={{ ...tdSag, fontWeight: 700 }}>{paraFmt(toplamlar.kdv)}</td>
                   <td style={{ ...tdSag, fontWeight: 700, color: cfg.renk }}>{paraFmt(toplamlar.toplam)}</td>
                   <td style={{ ...tdSag, fontWeight: 700 }}>{paraFmt(toplamlar.odenen)}</td>
                   <td style={{ ...tdSag, fontWeight: 700, color: toplamlar.kalan > 0 ? "#dc2626" : "#6b7280" }}>{paraFmt(toplamlar.kalan)}</td>
-                  <td style={td} colSpan={2} />
+                  <td style={td} colSpan={alis ? 2 : 3} />
                 </tr>
               </tfoot>
             )}
@@ -433,7 +478,7 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
         <p style={{ fontSize: 12, color: "#9ca3af", marginTop: 10 }}>
           {alis
             ? "Fatura kaydedilince ürünler ve adetler stoğa girer, ürünün alış fiyatı güncellenir, tedarikçi cari hesabına KDV dahil tutar alacak yazılır (tedarikçiye KDV dahil ödenir). Ödemeler Muhasebe → Ödemeler'den girilir; faturaya bağlanan ödemeler kalan tutardan otomatik düşer."
-            : "Fatura kaydedilince adetler stoktan düşer, müşteri cari hesabına KDV dahil tutar borç yazılır (müşteriden KDV dahil tahsil edilir; peşin ödemede seçilen kasa/banka hesabına girer). Tahsilatlar Muhasebe → Tahsilatlar'dan girilir; faturaya bağlanan tahsilatlar kalan tutardan otomatik düşer."}
+            : "Sipariş oluşturulunca adetler stoktan düşer, müşteri cari hesabına KDV dahil tutar borç yazılır (peşin ödemede seçilen kasa/banka hesabına girer). E-fatura entegrasyonu Ayarlar'dan tanımlanınca “E-Fatura Kes” ile bu siparişe göre e-fatura düzenlenir (müşteri carisinde vergi no gerekir). Tahsilatlar Muhasebe → Tahsilatlar'dan girilir; siparişe bağlanan tahsilatlar kalan tutardan otomatik düşer."}
         </p>
       </div>
 
@@ -448,8 +493,8 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
                   {cariler.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
               </Alan>
-              <Alan etiket="Fatura tarihi *"><input type="date" value={fTarih} onChange={(e) => setFTarih(e.target.value)} style={inputStyle} required /></Alan>
-              <Alan etiket="Fatura no"><input value={fNo} onChange={(e) => setFNo(e.target.value)} style={inputStyle} placeholder="Boşsa otomatik" /></Alan>
+              <Alan etiket={alis ? "Fatura tarihi *" : "Sipariş tarihi *"}><input type="date" value={fTarih} onChange={(e) => setFTarih(e.target.value)} style={inputStyle} required /></Alan>
+              <Alan etiket={alis ? "Fatura no" : "Sipariş no"}><input value={fNo} onChange={(e) => setFNo(e.target.value)} style={inputStyle} placeholder="Boşsa otomatik" /></Alan>
               <Alan etiket={depolar.length ? "Depo *" : "Depo"}>
                 <select value={fDepo} onChange={(e) => setFDepo(e.target.value)} style={inputStyle}>
                   <option value="">{depolar.length ? "Seçiniz" : "Merkez Depo (otomatik oluşturulur)"}</option>
@@ -490,7 +535,7 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
                     return (
                       <tr key={k.key}>
                         <td style={td}>
-                          <UrunSecici urunler={urunler} kalem={k} onSec={(u) => urunSec(k.key, u)}
+                          <UrunSecici urunler={aktifUrunler} kalem={k} onSec={(u) => urunSec(k.key, u)}
                             onAra={(v) => kalemGuncelle(k.key, { arama: v, ...(k.urun && v !== k.urun.name ? { urun: null } : {}) })} />
                           {mevcut !== null && (
                             <div style={{ fontSize: 11, marginTop: 3, color: yetersiz ? "#dc2626" : "#6b7280" }}>
@@ -539,19 +584,20 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
 
             <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 16 }}>
               <button type="button" onClick={() => setFormAcik(false)} style={btnGhost}>Vazgeç</button>
-              <button type="submit" disabled={kaydediyor} style={{ ...btnPrimary, opacity: kaydediyor ? 0.6 : 1 }}>{kaydediyor ? "Kaydediliyor…" : "Faturayı Kaydet"}</button>
+              <button type="submit" disabled={kaydediyor} style={{ ...btnPrimary, opacity: kaydediyor ? 0.6 : 1 }}>{kaydediyor ? "Kaydediliyor…" : alis ? "Faturayı Kaydet" : "Siparişi Oluştur"}</button>
             </div>
           </form>
         </Modal>
       )}
 
       {detay && (
-        <Modal baslik={`${alis ? "Alış" : "Satış"} Faturası — ${detay.faturaNo}`} onClose={() => setDetay(null)} genislik={720}>
+        <Modal baslik={`${alis ? "Alış Faturası" : "Satış Siparişi"} — ${detay.faturaNo}`} onClose={() => setDetay(null)} genislik={720}>
           <div style={{ fontSize: 13, color: "#374151", marginBottom: 12, lineHeight: 1.7 }}>
             <div>{cfg.cari}: <strong>{detay.cariId ? (cariAd.get(detay.cariId) ?? "—") : "Carisiz"}</strong></div>
             <div>Tarih: {tarihFmt(detay.tarih)}{!alis ? ` · Ödeme: ${odemeEtiket(detay.odeme)}` : ""}</div>
             <div>{alis ? "Ödenen" : "Tahsil edilen"}: <strong>{paraFmt(detay.odenen)}</strong> · Kalan: <strong style={{ color: detay.kalan > 0 ? "#dc2626" : "#059669" }}>{paraFmt(detay.kalan)}</strong></div>
             {detay.notlar && <div>Açıklama: {detay.notlar}</div>}
+            {!alis && <div>E-Fatura: <EFaturaRozet f={detay} />{detay.eFatura === "hata" && detay.eFaturaHata ? <span style={{ color: "#dc2626" }}> — {detay.eFaturaHata}</span> : null}</div>}
           </div>
           <div className="table-scroll" style={{ border: "1px solid #e5e7eb", borderRadius: 8 }}>
             <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 640 }}>
@@ -575,6 +621,11 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
           <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 14, flexWrap: "wrap" }}>
             {!alis && <Link href={`/stok/fis/${detay.grup}`} style={{ ...btnGhost, textDecoration: "none" }}>🧾 Fiş</Link>}
             {detay.cariId && <Link href={`/on-muhasebe/cariler/${detay.cariId}`} style={{ ...btnGhost, textDecoration: "none" }}>Cari hesap</Link>}
+            {!alis && detay.eFatura !== "gonderildi" && detay.cariId && (
+              <button onClick={() => eFaturaKes(detay)} disabled={eFaturaGrup === detay.grup} style={{ ...btnPrimary, background: "#7c3aed", opacity: eFaturaGrup === detay.grup ? 0.6 : 1 }}>
+                {eFaturaGrup === detay.grup ? "Gönderiliyor…" : "E-Fatura Kes"}
+              </button>
+            )}
             {detay.kalan > 0 && detay.cariId && <Link href={odemeLink(detay)} style={{ ...btnPrimary, background: alis ? "#d97706" : "#059669", textDecoration: "none" }}>{cfg.odemeBtn}</Link>}
             <button onClick={() => setDetay(null)} style={btnPrimary}>Kapat</button>
           </div>

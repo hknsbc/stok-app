@@ -10,6 +10,7 @@ export type SubFolder = (typeof SUBFOLDERS)[number];
 export const BACKUP_TABLES = [
   "tenants",
   "profiles",
+  "branches",
   "warehouses",
   "products",
   "customers",
@@ -21,6 +22,7 @@ export const BACKUP_TABLES = [
 export type BackupTable = (typeof BACKUP_TABLES)[number];
 
 export const RESTORE_TABLES: readonly BackupTable[] = [
+  "branches",
   "warehouses",
   "products",
   "customers",
