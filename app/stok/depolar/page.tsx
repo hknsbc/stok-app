@@ -9,6 +9,7 @@ type Warehouse = {
   name: string;
   is_default: boolean;
   branch_id?: string | null;
+  address?: string | null; district?: string | null; city?: string | null; phone?: string | null;
 };
 type Sube = { id: string; name: string };
 
@@ -21,6 +22,11 @@ export default function DepolarPage() {
   const [isDefault, setIsDefault] = useState(false);
   const [subeler, setSubeler] = useState<Sube[]>([]);
   const [subeId, setSubeId] = useState("");
+  const [adres, setAdres] = useState("");
+  const [ilce, setIlce] = useState("");
+  const [il, setIl] = useState("");
+  const [telefon, setTelefon] = useState("");
+  const [hata, setHata] = useState<string | null>(null);
 
   useEffect(() => {
     init();
@@ -49,6 +55,7 @@ export default function DepolarPage() {
     setName("");
     setIsDefault(false);
     setSubeId("");
+    setAdres(""); setIlce(""); setIl(""); setTelefon(""); setHata(null);
   };
 
   const handleEdit = (w: Warehouse) => {
@@ -56,12 +63,16 @@ export default function DepolarPage() {
     setName(w.name);
     setIsDefault(w.is_default);
     setSubeId(w.branch_id ?? "");
+    setAdres(w.address ?? ""); setIlce(w.district ?? ""); setIl(w.city ?? ""); setTelefon(w.phone ?? "");
     setShowForm(true);
   };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!tenantId) return;
+    setHata(null);
+    if (!adres.trim()) return setHata("Depo adresi zorunludur.");
+    const adresAlanlari = { address: adres.trim(), district: ilce.trim() || null, city: il.trim() || null, phone: telefon.trim() || null };
 
     // Bir depo varsayılan yapılıyorsa, önce diğerlerini varsayılan olmaktan çıkar
     if (isDefault) {
@@ -69,9 +80,9 @@ export default function DepolarPage() {
     }
 
     if (editing) {
-      await supabase.from("warehouses").update({ name, is_default: isDefault, ...(subeler.length ? { branch_id: subeId || null } : {}) }).eq("id", editing.id);
+      await supabase.from("warehouses").update({ name, is_default: isDefault, ...adresAlanlari, ...(subeler.length ? { branch_id: subeId || null } : {}) }).eq("id", editing.id);
     } else {
-      await supabase.from("warehouses").insert({ tenant_id: tenantId, name, is_default: isDefault, ...(subeler.length && subeId ? { branch_id: subeId } : {}) });
+      await supabase.from("warehouses").insert({ tenant_id: tenantId, name, is_default: isDefault, ...adresAlanlari, ...(subeler.length && subeId ? { branch_id: subeId } : {}) });
     }
     await fetchWarehouses(tenantId);
     resetForm();
@@ -108,7 +119,7 @@ export default function DepolarPage() {
         {showForm && (
           <form onSubmit={handleSave} style={{
             background: "white", padding: 24, borderRadius: 12, marginBottom: 24,
-            display: "flex", flexDirection: "column", gap: 12, maxWidth: 420,
+            display: "flex", flexDirection: "column", gap: 12, maxWidth: 460,
             boxShadow: "0 1px 4px rgba(0,0,0,0.08)",
           }}>
             <h2 style={{ fontSize: 18, fontWeight: "bold", margin: 0 }}>
@@ -121,6 +132,14 @@ export default function DepolarPage() {
               required
               style={{ padding: 10, border: "1px solid #ccc", borderRadius: 6, fontSize: 14 }}
             />
+            {hata && <div role="alert" style={{ background: "#fef2f2", border: "1px solid #fecaca", color: "#b91c1c", padding: "8px 12px", borderRadius: 6, fontSize: 13 }}>{hata}</div>}
+            <textarea placeholder="Depo adresi *" value={adres} onChange={(e) => setAdres(e.target.value)} rows={2} required
+              style={{ padding: 10, border: "1px solid #ccc", borderRadius: 6, fontSize: 14, resize: "vertical", fontFamily: "inherit" }} />
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+              <input placeholder="İlçe" value={ilce} onChange={(e) => setIlce(e.target.value)} style={{ padding: 10, border: "1px solid #ccc", borderRadius: 6, fontSize: 14 }} />
+              <input placeholder="İl" value={il} onChange={(e) => setIl(e.target.value)} style={{ padding: 10, border: "1px solid #ccc", borderRadius: 6, fontSize: 14 }} />
+            </div>
+            <input placeholder="Telefon" inputMode="tel" value={telefon} onChange={(e) => setTelefon(e.target.value)} style={{ padding: 10, border: "1px solid #ccc", borderRadius: 6, fontSize: 14 }} />
             {subeler.length > 0 && (
               <select value={subeId} onChange={(e) => setSubeId(e.target.value)} aria-label="Şube" style={{ padding: 10, border: "1px solid #ccc", borderRadius: 6, fontSize: 14 }}>
                 <option value="">Şube seçilmedi</option>
@@ -147,6 +166,7 @@ export default function DepolarPage() {
             <thead>
               <tr>
                 <th style={{ borderBottom: "1px solid #eee", padding: 12, textAlign: "left" }}>Depo Adı</th>
+                <th style={{ borderBottom: "1px solid #eee", padding: 12, textAlign: "left" }}>Adres</th>
                 <th style={{ borderBottom: "1px solid #eee", padding: 12, textAlign: "left" }}>Şube</th>
                 <th style={{ borderBottom: "1px solid #eee", padding: 12, textAlign: "left" }}>Durum</th>
                 <th style={{ borderBottom: "1px solid #eee", padding: 12, textAlign: "left" }}>İşlem</th>
@@ -156,6 +176,10 @@ export default function DepolarPage() {
               {warehouses.map((w) => (
                 <tr key={w.id}>
                   <td style={{ padding: 12, fontWeight: 500 }}>{w.name}</td>
+                  <td style={{ padding: 12, fontSize: 13, color: "#555", maxWidth: 280 }}>
+                    {[w.address, [w.district, w.city].filter(Boolean).join(" / ")].filter(Boolean).join(", ") || <span style={{ color: "#d97706" }}>Adres girilmemiş</span>}
+                    {w.phone && <div style={{ fontSize: 12, color: "#9ca3af" }}>{w.phone}</div>}
+                  </td>
                   <td style={{ padding: 12, fontSize: 13, color: "#555" }}>{subeler.find((b) => b.id === w.branch_id)?.name ?? "—"}</td>
                   <td style={{ padding: 12 }}>
                     {w.is_default && (
@@ -176,7 +200,7 @@ export default function DepolarPage() {
               ))}
               {warehouses.length === 0 && (
                 <tr>
-                  <td colSpan={4} style={{ padding: 28, textAlign: "center", color: "#aaa" }}>
+                  <td colSpan={5} style={{ padding: 28, textAlign: "center", color: "#aaa" }}>
                     Henüz depo yok.
                   </td>
                 </tr>

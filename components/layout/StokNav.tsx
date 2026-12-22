@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   LayoutDashboard, ShoppingCart, Truck, Package, ArrowLeftRight, ClipboardList, Warehouse, Building2, Users, Wallet,
-  Receipt, Landmark, BarChart3, Settings, CreditCard, ChevronDown, Search, HandCoins, Banknote, BookUser, X,
+  Receipt, Landmark, BarChart3, UserCheck, Settings, CreditCard, ChevronDown, Search, HandCoins, Banknote, BookUser, X,
 } from "lucide-react";
 
 type Item = { label: string; href: string; icon: React.ComponentType<{ size?: number }>; match: (p: string) => boolean };
@@ -17,6 +17,7 @@ const ANA: Item = { label: "Ana Sayfa", href: "/", icon: LayoutDashboard, match:
 const GROUPS: Group[] = [
   { id: "satis", title: "Satış", items: [
     { label: "Satış Siparişleri", href: "/satislar", icon: ShoppingCart, match: is("/satislar") },
+    { label: "Personel ve Prim", href: "/stok/personel", icon: UserCheck, match: is("/stok/personel") },
     { label: "Tahsilatlar", href: "/on-muhasebe/tahsilatlar", icon: HandCoins, match: is("/on-muhasebe/tahsilatlar") },
   ] },
   { id: "alis", title: "Satın Alma", items: [

@@ -9,7 +9,7 @@ import { Alan, HataKutusu, btnGhost, btnPrimary, inputStyle, kart } from "@/comp
 import { hataMesaji, paraFmt, parseTutar, r2, varsayilanDepoyuGaranti } from "@/lib/on-muhasebe";
 import { stokProductLimit } from "@/lib/plan-limits";
 
-type Depo = { id: string; name: string; is_default: boolean };
+type Depo = { id: string; name: string; is_default: boolean; address?: string | null; district?: string | null; city?: string | null };
 type StokSatiri = { id: string; warehouse_id: string; quantity: number };
 
 const KDV_ORANLARI = ["0", "1", "10", "20"];
@@ -57,7 +57,7 @@ export default function StokForm({ id }: { id?: string }) {
 
   useEffect(() => {
     (async () => {
-      const dep = await supabase.from("warehouses").select("id, name, is_default").order("name");
+      const dep = await supabase.from("warehouses").select("*").order("name");
       const liste = (dep.data ?? []) as Depo[];
       setDepolar(liste);
       const varsayilan = liste.find((w) => w.is_default) ?? liste[0];
@@ -227,6 +227,9 @@ export default function StokForm({ id }: { id?: string }) {
                 <select value={depoId} onChange={(e) => setDepoId(e.target.value)} style={inputStyle}>
                   {depolar.map((w) => <option key={w.id} value={w.id}>{w.name}{w.is_default ? " (varsayılan)" : ""}</option>)}
                 </select>
+                <span style={{ fontSize: 11, fontWeight: 400, color: "#6b7280" }}>
+                  {(() => { const w = depolar.find((x) => x.id === depoId); return w ? ([w.address, [w.district, w.city].filter(Boolean).join(" / ")].filter(Boolean).join(", ") || "Adres girilmemiş") : ""; })()}
+                </span>
               </Alan>
             )}
           </div>

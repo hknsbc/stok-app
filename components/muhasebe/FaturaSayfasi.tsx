@@ -8,6 +8,7 @@ import {
   Alan, BosListe, HataKutusu, Modal, OnayModal,
   btnGhost, btnPrimary, btnSmall, inputStyle, kart, td, tdSag, th, thSag,
 } from "@/components/muhasebe/ui";
+import { satirPrimi } from "@/lib/prim";
 import { ayBaslangici, aySonu, bugun, hataMesaji, paraFmt, parseTutar, r2, tarihFmt, varsayilanDepoyuGaranti } from "@/lib/on-muhasebe";
 
 export type FaturaTuru = "alis" | "satis";
@@ -38,18 +39,22 @@ const HESAP_TURU: Record<string, string> = { nakit: "kasa", banka: "banka", kred
 
 type Urun = { id: string; stock_no?: string | null; name: string; price: number; selling_price: number; stock?: number | null; vat_rate?: number | null; barcode?: string | null; is_active?: boolean | null };
 type Cari = { id: string; name: string };
-type Depo = { id: string; name: string; is_default: boolean };
+type Depo = { id: string; name: string; is_default: boolean; address?: string | null; district?: string | null; city?: string | null };
+type Personel = { id: string; name: string; commission_rate: number; is_active: boolean };
+const depoAdresi = (d?: Depo) => (d ? [d.address, [d.district, d.city].filter(Boolean).join(" / ")].filter(Boolean).join(", ") : "");
 type Kasa = { id: string; ad: string; tur: string };
 type Satir = {
   id: string; product_id: string | null; customer_id: string | null; quantity: number; price: number; total: number;
   date: string; notes: string | null; invoice_no?: string | null; payment_method?: string | null; created_at: string;
   vat_rate?: number | null; vat_amount?: number | null;
   einvoice_status?: string | null; einvoice_no?: string | null; einvoice_error?: string | null;
+  staff_id?: string | null; commission_rate?: number | null;
 };
 type Fatura = {
   grup: string; tarih: string; cariId: string | null; faturaNo: string; odeme: string | null; notlar: string | null;
   satirlar: Satir[]; matrah: number; kdv: number; toplam: number; odenen: number; kalan: number; olusturma: string;
   eFatura: string; eFaturaNo: string | null; eFaturaHata: string | null;
+  personelId: string | null; prim: number;
 };
 type Kalem = { key: number; urun: Urun | null; arama: string; qty: string; fiyat: string; kdv: string };
 const KDV_ORANLARI = ["0", "1", "10", "20"];
@@ -114,6 +119,8 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
   const [urunler, setUrunler] = useState<Urun[]>([]);
   const [cariler, setCariler] = useState<Cari[]>([]);
   const [depolar, setDepolar] = useState<Depo[]>([]);
+  const [personeller, setPersoneller] = useState<Personel[]>([]);
+  const [fPersonel, setFPersonel] = useState("");
   const [kasalar, setKasalar] = useState<Kasa[]>([]);
   const [odemeToplamlari, setOdemeToplamlari] = useState<Map<string, number>>(new Map());
   const [yukleniyor, setYukleniyor] = useState(true);
@@ -186,9 +193,14 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
     (async () => {
       const [c, d, k] = await Promise.all([
         fetchAllRows<Cari>((f, t) => supabase.from("customers").select("id, name").order("name").order("id").range(f, t)),
-        supabase.from("warehouses").select("id, name, is_default").order("name"),
+        supabase.from("warehouses").select("*").order("name"),
         supabase.from("kasa_banka_hesaplari").select("id, ad, tur").is("deleted_at", null).order("ad"),
       ]);
+      // Personel tablosu yoksa (migration çalışmadıysa) liste boş kalır ve personel alanı gizlenir
+      if (!alis) {
+        const pr = await supabase.from("staff").select("id, name, commission_rate, is_active").order("name");
+        setPersoneller((pr.data ?? []) as Personel[]);
+      }
       if (c.data) setCariler(c.data);
       if (k.data) setKasalar(k.data as Kasa[]);
       if (d.data) {
@@ -215,11 +227,13 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
       if (!f) {
         f = { grup: g, tarih: s.date, cariId: s.customer_id, faturaNo: s.invoice_no?.trim() || g.slice(0, 8).toUpperCase(),
           odeme: s.payment_method ?? null, notlar: s.notes, satirlar: [], matrah: 0, kdv: 0, toplam: 0, odenen: 0, kalan: 0, olusturma: s.created_at,
-          eFatura: s.einvoice_status ?? "yok", eFaturaNo: s.einvoice_no ?? null, eFaturaHata: s.einvoice_error ?? null };
+          eFatura: s.einvoice_status ?? "yok", eFaturaNo: s.einvoice_no ?? null, eFaturaHata: s.einvoice_error ?? null,
+          personelId: s.staff_id ?? null, prim: 0 };
         m.set(g, f);
       }
       f.satirlar.push(s);
       f.matrah = r2(f.matrah + Number(s.total));
+      f.prim = r2(f.prim + satirPrimi(s));
       f.kdv = r2(f.kdv + Number(s.vat_amount ?? 0));
       f.toplam = r2(f.matrah + f.kdv); // KDV dahil: müşteriden tahsil / tedarikçiye ödenecek tutar
     }
@@ -256,7 +270,7 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
 
   const yeniAc = () => {
     const odeme = alis ? "veresiye" : "nakit";
-    setFCariId(fCari); setFTarih(bugun()); setFNo(""); setFNot(""); setFOdeme(odeme);
+    setFCariId(fCari); setFTarih(bugun()); setFNo(""); setFNot(""); setFOdeme(odeme); setFPersonel("");
     setFKasa(alis ? "" : varsayilanKasa(odeme));
     setKalemler([yeniKalem()]); setFormHata(null);
     setFormAcik(true);
@@ -335,6 +349,9 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
       const ek: Record<string, unknown> = {};
       if (no) ek.invoice_no = no;
       if (fOdeme !== "veresiye" && fKasa) ek.kasa_banka_id = fKasa;
+      // Prim oranı sipariş anında satıra yazılır (personelin oranı sonradan değişse de geçmiş prim sabit kalır)
+      const secilenPersonel = personeller.find((p) => p.id === fPersonel);
+      if (secilenPersonel) { ek.staff_id = secilenPersonel.id; ek.commission_rate = Number(secilenPersonel.commission_rate) || 0; }
       if (!error && grup && Object.keys(ek).length) {
         const { error: e2 } = await supabase.from("sales").update(ek).eq("sale_group_id", grup);
         if (e2) hataObj = { message: `Fatura kaydedildi ancak fatura no / kasa bilgisi yazılamadı: ${e2.message}` };
@@ -383,7 +400,7 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
   const odemeLink = (f: Fatura) =>
     `/on-muhasebe/${cfg.odemeSayfa}?yeni=1&cari=${f.cariId}&baglanti=${f.grup}&tutar=${f.kalan}`;
 
-  const kolon = alis ? 11 : 13;
+  const kolon = alis ? 11 : 14;
 
   return (
     <DashboardLayout>
@@ -414,13 +431,13 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
         <HataKutusu mesaj={hata} />
 
         <div className="table-scroll" style={kart}>
-          <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 1340 }}>
+          <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 1460 }}>
             <thead>
               <tr>
                 <th style={th}>Tarih</th><th style={th}>{alis ? "Fatura no" : "Sipariş no"}</th><th style={th}>{cfg.cari}</th><th style={th}>Kalemler</th>
                 {!alis && <th style={th}>Ödeme</th>}
                 <th style={thSag}>Matrah</th><th style={thSag}>KDV</th><th style={thSag}>Genel toplam</th><th style={thSag}>{alis ? "Ödenen" : "Tahsil"}</th><th style={thSag}>Kalan</th>
-                <th style={th}>Durum</th>{!alis && <th style={th}>E-Fatura</th>}<th style={th}>İşlem</th>
+                <th style={th}>Durum</th>{!alis && <th style={th}>E-Fatura</th>}{!alis && <th style={th}>Personel / Prim</th>}<th style={th}>İşlem</th>
               </tr>
             </thead>
             <tbody>
@@ -447,6 +464,16 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
                       <span style={{ background: `${DURUM_RENK[durum]}1a`, color: DURUM_RENK[durum], padding: "2px 10px", borderRadius: 20, fontSize: 11, fontWeight: 700 }}>{durum}</span>
                     </td>
                     {!alis && <td style={td}><EFaturaRozet f={f} /></td>}
+                    {!alis && (
+                      <td style={td}>
+                        {f.personelId ? (
+                          <>
+                            <div style={{ fontSize: 13 }}>{personeller.find((p) => p.id === f.personelId)?.name ?? "Personel"}</div>
+                            <div style={{ fontSize: 11, color: "#059669" }}>Prim {paraFmt(f.prim)}</div>
+                          </>
+                        ) : <span style={{ color: "#d1d5db" }}>—</span>}
+                      </td>
+                    )}
                     <td style={{ ...td, whiteSpace: "nowrap" }}>
                       <button onClick={() => setDetay(f)} style={{ ...btnSmall("#2563eb"), marginRight: 6 }}>Detay</button>
                       {!alis && f.eFatura !== "gonderildi" && f.cariId && (
@@ -472,7 +499,7 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
                   <td style={{ ...tdSag, fontWeight: 700, color: cfg.renk }}>{paraFmt(toplamlar.toplam)}</td>
                   <td style={{ ...tdSag, fontWeight: 700 }}>{paraFmt(toplamlar.odenen)}</td>
                   <td style={{ ...tdSag, fontWeight: 700, color: toplamlar.kalan > 0 ? "#dc2626" : "#6b7280" }}>{paraFmt(toplamlar.kalan)}</td>
-                  <td style={td} colSpan={alis ? 2 : 3} />
+                  <td style={td} colSpan={alis ? 2 : 4} />
                 </tr>
               </tfoot>
             )}
@@ -503,7 +530,25 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
                   <option value="">{depolar.length ? "Seçiniz" : "Merkez Depo (otomatik oluşturulur)"}</option>
                   {depolar.map((w) => <option key={w.id} value={w.id}>{w.name}{w.is_default ? " (varsayılan)" : ""}</option>)}
                 </select>
+                {fDepo && (
+                  <span style={{ fontSize: 11, fontWeight: 400, color: depoAdresi(depolar.find((w) => w.id === fDepo)) ? "#6b7280" : "#b45309" }}>
+                    {depoAdresi(depolar.find((w) => w.id === fDepo)) || "Bu depoda adres girilmemiş (Depolar sayfasından ekleyin)"}
+                  </span>
+                )}
               </Alan>
+              {!alis && personeller.length > 0 && (
+                <Alan etiket="Personel (opsiyonel)">
+                  <select value={fPersonel} onChange={(e) => setFPersonel(e.target.value)} style={inputStyle}>
+                    <option value="">Personel seçilmedi</option>
+                    {personeller.filter((p) => p.is_active).map((p) => <option key={p.id} value={p.id}>{p.name} (%{Number(p.commission_rate)} prim)</option>)}
+                  </select>
+                  {fPersonel && (
+                    <span style={{ fontSize: 11, fontWeight: 400, color: "#059669" }}>
+                      Tahmini prim: {paraFmt(r2((formMatrah * Number(personeller.find((p) => p.id === fPersonel)?.commission_rate ?? 0)) / 100))} (KDV hariç tutar üzerinden)
+                    </span>
+                  )}
+                </Alan>
+              )}
               {!alis && (
                 <Alan etiket="Ödeme">
                   <select value={fOdeme} onChange={(e) => odemeDegisti(e.target.value)} style={inputStyle}>
@@ -600,6 +645,7 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
             <div>Tarih: {tarihFmt(detay.tarih)}{!alis ? ` · Ödeme: ${odemeEtiket(detay.odeme)}` : ""}</div>
             <div>{alis ? "Ödenen" : "Tahsil edilen"}: <strong>{paraFmt(detay.odenen)}</strong> · Kalan: <strong style={{ color: detay.kalan > 0 ? "#dc2626" : "#059669" }}>{paraFmt(detay.kalan)}</strong></div>
             {detay.notlar && <div>Açıklama: {detay.notlar}</div>}
+            {!alis && detay.personelId && <div>Personel: <strong>{personeller.find((p) => p.id === detay.personelId)?.name ?? "—"}</strong> · Prim: <strong style={{ color: "#059669" }}>{paraFmt(detay.prim)}</strong></div>}
             {!alis && <div>E-Fatura: <EFaturaRozet f={detay} />{detay.eFatura === "hata" && detay.eFaturaHata ? <span style={{ color: "#dc2626" }}> — {detay.eFaturaHata}</span> : null}</div>}
           </div>
           <div className="table-scroll" style={{ border: "1px solid #e5e7eb", borderRadius: 8 }}>

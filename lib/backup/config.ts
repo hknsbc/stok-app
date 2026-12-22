@@ -11,6 +11,7 @@ export const BACKUP_TABLES = [
   "tenants",
   "profiles",
   "branches",
+  "staff",
   "warehouses",
   "products",
   "customers",
@@ -23,6 +24,7 @@ export type BackupTable = (typeof BACKUP_TABLES)[number];
 
 export const RESTORE_TABLES: readonly BackupTable[] = [
   "branches",
+  "staff",
   "warehouses",
   "products",
   "customers",

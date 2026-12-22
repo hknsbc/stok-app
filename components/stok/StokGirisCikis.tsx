@@ -8,7 +8,7 @@ import { Alan, HataKutusu, btnPrimary, inputStyle, kart, td, tdSag, th, thSag } 
 import { hataMesaji, varsayilanDepoyuGaranti } from "@/lib/on-muhasebe";
 
 type Urun = { id: string; name: string; stock_no: string | null; unit: string | null; is_active?: boolean | null };
-type Depo = { id: string; name: string; is_default: boolean };
+type Depo = { id: string; name: string; is_default: boolean; address?: string | null; district?: string | null; city?: string | null };
 type DepoStok = { warehouse_id: string; quantity: number };
 
 const NEDENLER = {
@@ -44,7 +44,7 @@ export default function StokGirisCikis() {
   const yukle = useCallback(async () => {
     const [u, d] = await Promise.all([
       fetchAllRows<Urun>((f, t) => supabase.from("products").select("id, name, stock_no, unit, is_active").order("name").order("id").range(f, t)),
-      supabase.from("warehouses").select("id, name, is_default").order("name"),
+      supabase.from("warehouses").select("*").order("name"),
     ]);
     setUrunler((u.data ?? []).filter((x) => x.is_active !== false));
     const liste = (d.data ?? []) as Depo[];
@@ -128,6 +128,9 @@ export default function StokGirisCikis() {
                 {depolar.length === 0 && <option value="">Merkez Depo (otomatik oluşturulur)</option>}
                 {depolar.map((w) => <option key={w.id} value={w.id}>{w.name}{w.is_default ? " (varsayılan)" : ""}</option>)}
               </select>
+              <span style={{ fontSize: 11, fontWeight: 400, color: "#6b7280" }}>
+                {(() => { const w = depolar.find((x) => x.id === depoId); return w ? ([w.address, [w.district, w.city].filter(Boolean).join(" / ")].filter(Boolean).join(", ") || "Adres girilmemiş") : ""; })()}
+              </span>
             </Alan>
             <Alan etiket="Yön">
               <select value={yon} onChange={(e) => yonDegisti(e.target.value as "giris" | "cikis")} style={inputStyle}>
