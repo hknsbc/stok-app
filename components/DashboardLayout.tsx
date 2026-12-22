@@ -29,6 +29,7 @@ import {
   CalendarCheck,
   Warehouse,
   Building2,
+  ArrowLeftRight,
   Calculator,
   ChevronDown,
 } from "lucide-react";
@@ -365,6 +366,10 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
               <Link href="/stok/depolar" onClick={handleNavClick} className={navCls(pathname.startsWith("/stok/depolar"))} style={navLinkStyle(pathname.startsWith("/stok/depolar"))}>
                 <Warehouse size={18} />
                 Depolar
+              </Link>
+              <Link href="/stok/giris-cikis" onClick={handleNavClick} className={navCls(pathname === "/stok/giris-cikis")} style={navLinkStyle(pathname === "/stok/giris-cikis")}>
+                <ArrowLeftRight size={18} />
+                Stok Giriş / Çıkış
               </Link>
               <Link href="/stok/subeler" onClick={handleNavClick} className={navCls(pathname === "/stok/subeler")} style={navLinkStyle(pathname === "/stok/subeler")}>
                 <Building2 size={18} />

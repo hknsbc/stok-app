@@ -17,13 +17,15 @@ const CFG = {
     tablo: "purchases", grup: "purchase_group_id", baslik: "Alış Faturaları", yeni: "Yeni Alış Faturası",
     cari: "Tedarikçi", bos: "Bu dönemde alış faturası yok.", renk: "#d97706",
     odemeTablo: "odemeler", odemeKolon: "alis_id", odemeSayfa: "odemeler", odemeBtn: "Ödeme Yap",
-    silOnay: "Bu alış faturası silinecek ve tedarikçi bakiyesi güncellenecek. Stok miktarı otomatik düzeltilmez; gerekirse Stok sayfasından düzeltin.",
+    silOnay: "Bu alış faturası silinecek: tedarikçi bakiyesi güncellenir ve faturadaki adetler stoktan geri düşülür. Ürünler zaten satıldıysa (stok yetmezse) silinemez.",
+    iptalRpc: "cancel_purchase_invoice",
   },
   satis: {
     tablo: "sales", grup: "sale_group_id", baslik: "Satış Siparişleri", yeni: "Sipariş Oluştur",
     cari: "Müşteri", bos: "Bu dönemde satış siparişi yok.", renk: "#059669",
     odemeTablo: "tahsilatlar", odemeKolon: "satis_group_id", odemeSayfa: "tahsilatlar", odemeBtn: "Tahsilat Al",
-    silOnay: "Bu satış siparişi silinecek ve müşteri bakiyesi güncellenecek. Stok miktarı otomatik düzeltilmez; gerekirse Stok sayfasından düzeltin.",
+    silOnay: "Bu satış siparişi silinecek: müşteri bakiyesi güncellenir ve siparişteki adetler stoğa geri eklenir. E-faturası kesilmiş sipariş silinemez.",
+    iptalRpc: "cancel_sale_order",
   },
 } as const;
 
@@ -351,7 +353,8 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
   const sil = async () => {
     if (!silinecek) return;
     setSiliniyor(true);
-    const { error } = await supabase.from(cfg.tablo).delete().eq(cfg.grup, silinecek.grup);
+    // Stok iadesi ve silme tek işlemde (transaction) yapılır
+    const { error } = await supabase.rpc(cfg.iptalRpc, { p_group: silinecek.grup });
     setSiliniyor(false);
     setSilinecek(null);
     if (error) setHata(hataMesaji(error)); else { yukle(); odemeleriYukle(); }

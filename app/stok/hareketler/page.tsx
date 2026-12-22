@@ -24,6 +24,16 @@ const CHANGE_LABELS: Record<string, { label: string; icon: string; color: string
   alis: { label: "Alış", icon: "📥", color: "#10b981" },
   transfer_cikis: { label: "Transfer (Çıkış)", icon: "⬆️", color: "#f59e0b" },
   transfer_giris: { label: "Transfer (Giriş)", icon: "⬇️", color: "#10b981" },
+  duzeltme: { label: "Sayım / Düzeltme", icon: "🧮", color: "#f59e0b" },
+  satis_iptal: { label: "Sipariş İptali (iade)", icon: "↩️", color: "#10b981" },
+  alis_iptal: { label: "Alış İptali", icon: "↪️", color: "#ef4444" },
+  sayim_fazlasi: { label: "Sayım Fazlası", icon: "➕", color: "#10b981" },
+  sayim_eksigi: { label: "Sayım Eksiği", icon: "➖", color: "#ef4444" },
+  fire: { label: "Fire / Zayi", icon: "🗑️", color: "#ef4444" },
+  iade_giris: { label: "İade (Giriş)", icon: "📦", color: "#10b981" },
+  iade_cikis: { label: "İade (Çıkış)", icon: "📤", color: "#ef4444" },
+  diger_giris: { label: "Diğer Giriş", icon: "⬇️", color: "#10b981" },
+  diger_cikis: { label: "Diğer Çıkış", icon: "⬆️", color: "#ef4444" },
 };
 
 export default function HareketlerPage() {
