@@ -31,7 +31,7 @@ const CFG = {
 } as const;
 
 const ODEME = [
-  { v: "nakit", l: "Nakit" }, { v: "banka", l: "Banka" }, { v: "kredi_kart", l: "Kredi kartı" }, { v: "veresiye", l: "Veresiye (cariye yaz)" },
+  { v: "nakit", l: "Nakit" }, { v: "banka", l: "Banka" }, { v: "kredi_kart", l: "Kredi kartı" }, { v: "veresiye", l: "Vadeli (cariye yaz)" },
 ];
 const odemeEtiket = (v: string | null | undefined) => ODEME.find((o) => o.v === v)?.l.replace(" (cariye yaz)", "") ?? "—";
 // Peşin ödeme türüne uygun hesap türü: nakit → kasa, banka → banka, kredi kartı → pos
@@ -306,7 +306,7 @@ export default function FaturaSayfasi({ tur }: { tur: FaturaTuru }) {
     setFormHata(null);
     if (!fTarih) return setFormHata("Tarih zorunludur.");
     if (alis && !fCariId) return setFormHata("Alış faturası için tedarikçi (cari) seçiniz.");
-    if (!alis && fOdeme === "veresiye" && !fCariId) return setFormHata("Veresiye sipariş için müşteri (cari) seçiniz.");
+    if (!alis && fOdeme === "veresiye" && !fCariId) return setFormHata("Vadeli sipariş için müşteri (cari) seçiniz.");
 
     const dolu = kalemler.filter((k) => k.urun || k.arama.trim());
     if (dolu.length === 0) return setFormHata("En az bir ürün satırı ekleyiniz.");

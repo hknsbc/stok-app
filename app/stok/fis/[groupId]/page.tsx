@@ -54,7 +54,7 @@ export default function FisPage({ params }: { params: Promise<{ groupId: string 
   const kdvToplam = lines.reduce((a, l) => a + Number(l.vat_amount || 0), 0);
   const total = matrah + kdvToplam;
   const paymentLabel = (pm: SaleLine["payment_method"]) =>
-    pm === "nakit" ? "Nakit" : pm === "banka" ? "Banka" : pm === "kredi_kart" ? "Kredi Kartı" : pm === "veresiye" ? "Veresiye" : "—";
+    pm === "nakit" ? "Nakit" : pm === "banka" ? "Banka" : pm === "kredi_kart" ? "Kredi Kartı" : pm === "veresiye" ? "Vadeli" : "—";
 
   if (loading) {
     return <div style={{ padding: 40, textAlign: "center", color: "#888" }}>Yükleniyor...</div>;

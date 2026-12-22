@@ -50,7 +50,7 @@ export default function Kasa() {
 
   // Eski kayıtlarda payment_method boş olabilir — notes içinden tahmin et (geriye dönük uyumluluk)
   const resolveOdeme = (s: SaleRow): "nakit" | "banka" | "kredi_kart" | "diger" => {
-    // Veresiye satış kasaya girmez (tahsil edilene kadar cari alacağıdır): "diğer" grubunda gösterilir
+    // Vadeli (veresiye) satış kasaya girmez (tahsil edilene kadar cari alacağıdır): "diğer" grubunda gösterilir
     if (s.payment_method === "veresiye") return "diger";
     if (s.payment_method) return s.payment_method;
     const n = (s.notes ?? "").toLowerCase();
