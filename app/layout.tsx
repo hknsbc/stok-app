@@ -8,10 +8,17 @@ import { themes } from "@/lib/theme";
 export async function generateMetadata(): Promise<Metadata> {
   const mode = await getMode();
   const theme = themes[mode];
+  const icons = { icon: { url: `/icons/${mode}.svg`, type: "image/svg+xml" } };
+  if (mode !== "stok") return { title: theme.appTitle, description: theme.appTitle, icons };
+  const title = "StokPanel | Stok, Satış, Cari ve Muhasebe ERP";
+  const description = "StokPanel: stok kartı, çoklu depo ve şube, satış siparişi, alış faturası, cari hesap, tahsilat, ödeme, kasa & banka ve siparişten e-fatura. 14 gün ücretsiz deneyin.";
   return {
-    title: theme.appTitle,
-    description: theme.appTitle,
-    icons: { icon: { url: `/icons/${mode}.svg`, type: "image/svg+xml" } },
+    metadataBase: new URL("https://www.stokpanel.net"),
+    title, description, icons,
+    keywords: ["stok programı", "ön muhasebe programı", "cari hesap takip", "depo yönetimi", "bulut ERP", "e-fatura", "stok takip programı", "satış siparişi"],
+    alternates: { canonical: "/" },
+    openGraph: { type: "website", locale: "tr_TR", url: "/", siteName: "StokPanel", title, description },
+    twitter: { card: "summary", title, description },
   };
 }
 
@@ -39,6 +46,16 @@ export default async function RootLayout({
         `}</style>
       </head>
       <body>
+        {mode === "stok" && (
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{ __html: JSON.stringify({
+              "@context": "https://schema.org", "@type": "SoftwareApplication", name: "StokPanel", url: "https://www.stokpanel.net",
+              applicationCategory: "BusinessApplication", operatingSystem: "Web", inLanguage: "tr",
+              description: "Stok, depo ve şube, satış siparişi, alış faturası, cari hesap ve ön muhasebe için bulut tabanlı ERP yazılımı.",
+            }) }}
+          />
+        )}
         <ModeProvider mode={mode}>
           <LangProvider>{children}</LangProvider>
         </ModeProvider>

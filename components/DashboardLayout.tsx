@@ -27,15 +27,11 @@ import {
   MessageCircle,
   Wallet,
   CalendarCheck,
-  Warehouse,
-  Building2,
-  ArrowLeftRight,
-  Calculator,
-  ChevronDown,
 } from "lucide-react";
 import { useLang } from "@/lib/LangContext";
 import { useMode } from "@/lib/ModeContext";
 import Header from "@/components/layout/Header";
+import StokNav from "@/components/layout/StokNav";
 import { ParticleField } from "@/components/stok/motion";
 import { greeting } from "@/components/stok/greeting";
 
@@ -49,10 +45,9 @@ const WHATSAPP_NUMBER = "905447221935";
 // "bir kez oynat" animasyon bayrakları modül seviyesinde tutulur (sayfa geçişlerinde sıfırlanmaz).
 type AuthCache = { email: string | null; userId: string; isSuperAdmin: boolean; tenantId: string | null; companyName: string | null };
 let authCache: AuthCache | null = null;
-let navIntroPlayed = false;
 // Kenar çubuğu durumu sayfalar arasında korunur: her sayfa kendi DashboardLayout'unu yeniden kurduğundan
 // varsayılana dönüp yeniden kayarak açılmasın, menü kaydırma konumu ve açık alt menü kaybolmasın.
-const shell = { sidebarOpen: null as boolean | null, isMobile: false, muhasebeAcik: false, navScroll: 0 };
+const shell = { sidebarOpen: null as boolean | null, isMobile: false, navScroll: 0 };
 
 function WhatsAppIcon() {
   return (
@@ -73,7 +68,6 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const [tenantId, setTenantId] = useState<string | null>(authCache?.tenantId ?? null);
   const [companyName, setCompanyName] = useState<string | null>(authCache?.companyName ?? null);
   const [welcome, setWelcome] = useState<"off" | "show" | "out">("off");
-  const [muhasebeAcik, setMuhasebeAcik] = useState(shell.muhasebeAcik);
   const navRef = useRef<HTMLElement>(null);
   // İlk çizimde kenar çubuğu animasyonsuz yerine oturur (yenilemede içeri kayma görünmesin)
   const [animar, setAnimar] = useState(false);
@@ -83,9 +77,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const { t, lang } = useLang();
   const { mode, theme } = useMode();
   const isStok = mode === "stok";
-  const muhasebeAktif = pathname.startsWith("/on-muhasebe") || pathname === "/stok/kasa";
 
-  useEffect(() => { navIntroPlayed = true; }, []);
   // Menü kaydırma konumu sayfa geçişinde korunur
   useEffect(() => { if (navRef.current) navRef.current.scrollTop = shell.navScroll; }, [authChecked]);
 
@@ -246,37 +238,6 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     );
   };
 
-  const muhasebeGrubu = (
-    <>
-              <button
-                type="button"
-                onClick={() => setMuhasebeAcik((a) => { shell.muhasebeAcik = !a; return !a; })}
-                aria-expanded={muhasebeAcik || muhasebeAktif}
-                className={navCls(muhasebeAktif)}
-                style={{ ...navLinkStyle(muhasebeAktif), width: "100%", border: "none", cursor: "pointer", textAlign: "left", font: "inherit", fontSize: 14 }}
-              >
-                <Calculator size={18} />
-                <span style={{ flex: 1 }}>Muhasebe</span>
-                <ChevronDown size={14} style={{ transition: "transform .2s", transform: (muhasebeAcik || muhasebeAktif) ? "rotate(180deg)" : "none" }} />
-              </button>
-              {(muhasebeAcik || muhasebeAktif) && (
-                <div style={{ marginLeft: 14, borderLeft: "1px solid rgba(255,255,255,0.15)", paddingLeft: 6 }}>
-                  {[
-                    { href: "/on-muhasebe/cariler", label: "Cari Hesaplar" },
-                    { href: "/on-muhasebe/tahsilatlar", label: "Tahsilatlar" },
-                    { href: "/on-muhasebe/odemeler", label: "Ödemeler" },
-                    { href: "/on-muhasebe/giderler", label: "Giderler" },
-                    { href: "/on-muhasebe/kasa-banka", label: "Kasa & Banka" },
-                  ].map((s) => (
-                    <Link key={s.href} href={s.href} onClick={handleNavClick} className={navCls(pathname.startsWith(s.href))} style={{ ...navLinkStyle(pathname.startsWith(s.href)), fontSize: 13, padding: "8px 12px" }}>
-                      {s.label}
-                    </Link>
-                  ))}
-                </div>
-              )}
-    </>
-  );
-
   return (
     <div style={{ display: "flex", height: "100vh", background: isStok ? "linear-gradient(135deg,#f5f3ff 0%,#f8fafc 55%,#eef2ff 100%)" : "#f5f5f5", position: "relative" }}>
 
@@ -358,31 +319,12 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
           )}
         </div>
         <nav ref={navRef} onScroll={(e) => { shell.navScroll = e.currentTarget.scrollTop; }} className={isStok ? "sp-nav-still" : undefined} style={{ flex: 1, padding: "12px 8px", overflowY: "auto" }}>
-          {renderItem(menuItems[0])}
-          {isStok && muhasebeGrubu}
-          {menuItems.slice(1).map(renderItem)}
-          {mode === "stok" && (
+          {isStok ? (
+            <StokNav pathname={pathname} onNavigate={handleNavClick} primary={theme.primary} text={theme.sidebarText} />
+          ) : (
             <>
-              <Link href="/stok/depolar" onClick={handleNavClick} className={navCls(pathname.startsWith("/stok/depolar"))} style={navLinkStyle(pathname.startsWith("/stok/depolar"))}>
-                <Warehouse size={18} />
-                Depolar
-              </Link>
-              <Link href="/stok/giris-cikis" onClick={handleNavClick} className={navCls(pathname === "/stok/giris-cikis")} style={navLinkStyle(pathname === "/stok/giris-cikis")}>
-                <ArrowLeftRight size={18} />
-                Stok Giriş / Çıkış
-              </Link>
-              <Link href="/stok/subeler" onClick={handleNavClick} className={navCls(pathname === "/stok/subeler")} style={navLinkStyle(pathname === "/stok/subeler")}>
-                <Building2 size={18} />
-                Şubeler
-              </Link>
-              <Link href="/stok/hareketler" onClick={handleNavClick} className={navCls(pathname === "/stok/hareketler")} style={navLinkStyle(pathname === "/stok/hareketler")}>
-                <ClipboardList size={18} />
-                Hareketler
-              </Link>
-              <Link href="/ayarlar" onClick={handleNavClick} className={navCls(pathname === "/ayarlar")} style={navLinkStyle(pathname === "/ayarlar")}>
-                <Settings size={18} />
-                Ayarlar
-              </Link>
+              {renderItem(menuItems[0])}
+              {menuItems.slice(1).map(renderItem)}
             </>
           )}
           {mode === "marine" && (
@@ -460,7 +402,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
               {t.menuAdmin}
             </Link>
           )}
-          {renderItem(abonelikItem)}
+          {!isStok && renderItem(abonelikItem)}
         </nav>
         <div style={{ padding: 16, borderTop: "1px solid rgba(255,255,255,0.1)" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>

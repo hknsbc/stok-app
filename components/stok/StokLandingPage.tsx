@@ -121,7 +121,8 @@ function Navbar() {
           <span style={{ fontSize: 20, fontWeight: 800, color: DARK, letterSpacing: "-0.5px" }}>Stok<span style={{ color: INDIGO }}>Panel</span></span>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <a className="sp-link" href="#ozellikler" style={{ padding: "8px 14px", color: GRAY, textDecoration: "none", fontSize: 14, fontWeight: 500 }}>Özellikler</a>
+          <a className="sp-link sp-hide-sm" href="#ozellikler" style={{ padding: "8px 14px", color: GRAY, textDecoration: "none", fontSize: 14, fontWeight: 500 }}>Modüller</a>
+          <a className="sp-link sp-hide-sm" href="#sektorler" style={{ padding: "8px 14px", color: GRAY, textDecoration: "none", fontSize: 14, fontWeight: 500 }}>Kimler İçin</a>
           <a className="sp-link" href="#fiyat"      style={{ padding: "8px 14px", color: GRAY, textDecoration: "none", fontSize: 14, fontWeight: 500 }}>Fiyatlandırma</a>
           <a className="sp-link" href="#sss"        style={{ padding: "8px 14px", color: GRAY, textDecoration: "none", fontSize: 14, fontWeight: 500 }}>SSS</a>
           <Link href="/login" className="sp-link" style={{ padding: "8px 16px", color: DARK, textDecoration: "none", fontSize: 14, fontWeight: 600 }}>Giriş Yap</Link>
@@ -150,17 +151,17 @@ function Hero() {
         <div>
           <div className="sp-enter" style={{ animationDelay: "0.1s", display: "inline-flex", alignItems: "center", gap: 6, background: `${INDIGO}18`, border: `1px solid ${INDIGO}40`, borderRadius: 20, padding: "5px 14px", marginBottom: 20 }}>
             <BoxIcon size={14} color={INDIGO} />
-            <span style={{ fontSize: 12, fontWeight: 700, color: INDIGO, letterSpacing: "0.5px" }}>TÜRKİYE&apos;NİN STOK VE MUHASEBE YAZILIMI</span>
+            <span style={{ fontSize: 12, fontWeight: 700, color: INDIGO, letterSpacing: "0.5px" }}>İŞLETMENİZ İÇİN BULUT ERP</span>
           </div>
 
           <h1 style={{ fontSize: 48, fontWeight: 900, color: DARK, lineHeight: 1.12, marginBottom: 20, letterSpacing: "-1px" }}>
-            <span className="sp-word" style={{ animationDelay: "0.3s" }}>Stok, Cari, Muhasebe</span><br />
-            <span className="sp-word" style={{ animationDelay: "0.55s" }}>ve Depo Hepsi</span><br />
-            <span className="sp-word" style={{ animationDelay: "0.8s" }}><span className="sp-gradient-text">Kontrolünüz Altında</span></span>
+            <span className="sp-word" style={{ animationDelay: "0.3s" }}>Stok, Satış, Cari ve</span><br />
+            <span className="sp-word" style={{ animationDelay: "0.55s" }}>Muhasebe Tek</span><br />
+            <span className="sp-word" style={{ animationDelay: "0.8s" }}><span className="sp-gradient-text">ERP&apos;de Birleşti</span></span>
           </h1>
 
           <p className="sp-enter" style={{ animationDelay: "0.4s", fontSize: 18, color: GRAY, lineHeight: 1.65, marginBottom: 32, maxWidth: 460 }}>
-            Alış ve satış faturalarından stok ve depo takibine, cari hesaplardan tahsilat, ödeme ve gider yönetimine kadar tüm işletme süreçlerinizi tek panelden yönetin. KDV hesabı, kasa &amp; banka ve cari ekstre dahil.
+            Stok kartından çoklu depo ve şubeye, sipariş ve alış faturasından cari, tahsilat ve kasaya kadar tüm işletme akışınız tek panelde. Sipariş oluşturun; stok, cari hesap ve kasa otomatik güncellensin, e-fatura entegrasyonuyla siparişten e-fatura kesin.
           </p>
 
           <div className="sp-enter" style={{ animationDelay: "0.55s", display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 32 }}>
@@ -170,7 +171,7 @@ function Hero() {
               borderRadius: 10, textDecoration: "none", fontSize: 16, fontWeight: 700,
               boxShadow: "0 4px 16px rgba(99,102,241,0.35)",
             }}>
-              Hemen Ücretsiz Dene
+              14 Gün Ücretsiz Dene
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
             </Link>
             <a href="#ozellikler" className="sp-btn" style={{
@@ -179,12 +180,12 @@ function Hero() {
               borderRadius: 10, textDecoration: "none", fontSize: 16, fontWeight: 600,
               border: `2px solid ${DARK}20`,
             }}>
-              Özellikleri Keşfet
+              Modülleri Gör
             </a>
           </div>
 
           <div className="sp-enter" style={{ animationDelay: "0.7s", display: "flex", gap: 20, flexWrap: "wrap" }}>
-            {["Kredi kartı gerekmez", "14 gün ücretsiz", "Anında kurulum"].map((txt) => (
+            {["Kredi kartı gerekmez", "Kurulum yok", "Tarayıcıdan her yerden erişim"].map((txt) => (
               <div key={txt} style={{ display: "flex", alignItems: "center", gap: 6 }}>
                 <div style={{ width: 18, height: 18, borderRadius: "50%", background: "#DCFCE7", display: "flex", alignItems: "center", justifyContent: "center" }}>
                   <svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="#16A34A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>
@@ -212,8 +213,8 @@ function Hero() {
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={GREEN} strokeWidth="2"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
             </div>
             <div>
-              <div style={{ fontSize: 13, fontWeight: 700, color: DARK }}>Satışlar ↑%34</div>
-              <div style={{ fontSize: 11, color: "#6B7280" }}>bu ay</div>
+              <div style={{ fontSize: 13, fontWeight: 700, color: DARK }}>Sipariş → Stok → Cari</div>
+              <div style={{ fontSize: 11, color: "#6B7280" }}>tek işlemde güncellenir</div>
             </div>
           </div>
 
@@ -223,8 +224,8 @@ function Hero() {
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={INDIGO} strokeWidth="2"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
             </div>
             <div>
-              <div style={{ fontSize: 13, fontWeight: 700, color: DARK }}>1.240 Ürün</div>
-              <div style={{ fontSize: 11, color: "#6B7280" }}>stokta mevcut</div>
+              <div style={{ fontSize: 13, fontWeight: 700, color: DARK }}>Kritik stok uyarısı</div>
+              <div style={{ fontSize: 11, color: "#6B7280" }}>minimum seviyede bildirim</div>
             </div>
           </div>
         </div>
@@ -256,10 +257,10 @@ function Marquee() {
 
 function StatsBar() {
   const stats = [
-    { value: <CountUp to={1000} thousands suffix="+" />,                   label: "Aktif İşletme" },
-    { value: <CountUp to={5} suffix="M+" duration={1200} />,               label: "Kayıtlı Ürün" },
-    { value: <CountUp to={99.9} decimals={1} prefix="%" duration={1800} />, label: "Uptime" },
-    { value: "7/24",                                                       label: "Teknik Destek" },
+    { value: <CountUp to={8} duration={1000} />, label: "Entegre ERP Modülü" },
+    { value: "Çoklu", label: "Depo ve Şube" },
+    { value: "Otomatik", label: "KDV, Stok ve Cari" },
+    { value: "Günlük", label: "Google Drive Yedeği" },
   ];
   return (
     <section style={{ background: DARK, padding: "28px 24px", position: "relative", overflow: "hidden" }}>
@@ -286,14 +287,14 @@ function Features() {
   const features = [
     {
       icon: <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke={INDIGO} strokeWidth="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>,
-      title: "Akıllı Stok Yönetimi",
-      desc: "Stok numarası, adet, fiyat ve KDV ile ürünlerinizi yönetin. Adetler faturalarla otomatik güncellenir, kritik stok seviyesinde uyarı alırsınız.",
+      title: "Stok Kartı ve Hareketler",
+      desc: "Stok no, barkod, kategori, marka, birim, minimum stok, alış/satış fiyatı ve KDV ile stok kartı tanımlayın. Adetler fatura ve siparişlerle güncellenir; sayım farkı, fire ve iade hareketleri kayıt altındadır.",
       bg: "#EEF2FF", border: "#A5B4FC",
     },
     {
       icon: ICON_FATURA,
-      title: "Alış Faturası & Satış Siparişi",
-      desc: "Cari, ürün, adet ve fiyatı girin; KDV otomatik hesaplansın. Alış faturası stoğa girer, satış siparişi stoktan düşer, tutar cari hesaba ve kasaya işlenir; e-fatura entegrasyonuyla siparişten e-fatura kesersiniz.",
+      title: "Satış Siparişi ve Alış Faturası",
+      desc: "Çok kalemli sipariş oluşturun; KDV otomatik hesaplansın, adetler stoktan düşsün, tutar cari hesaba ve kasaya işlensin. Alış faturası stoğa girer ve alış fiyatını günceller.",
       bg: "#F0F9FF", border: "#7DD3FC",
     },
     {
@@ -310,15 +311,27 @@ function Features() {
     },
     {
       icon: ICON_DEPO,
-      title: "Çoklu Depo",
-      desc: "Ürün adetlerini depo bazında takip edin, depolar arasında transfer yapın. Her alış ve satış ilgili depoya işlenir.",
+      title: "Depo ve Şube Yönetimi",
+      desc: "Şubelerinizi adresleriyle tanımlayın, depoları şubelere bağlayın. Ürün adetlerini depo bazında izleyin, depolar arasında transfer yapın.",
       bg: "#FFF1F2", border: "#FDA4AF",
+    },
+    {
+      icon: <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M9 15l2 2 4-4"/></svg>,
+      title: "Siparişten E-Fatura",
+      desc: "E-fatura entegrasyonunuzu tanımlayın; siparişe göre tek tıkla e-fatura kesin. Durumu sipariş listesinde izleyin, kesilmiş siparişin yanlışlıkla silinmesi engellenir.",
+      bg: "#FAF5FF", border: "#D8B4FE",
     },
     {
       icon: <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#8B5CF6" strokeWidth="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>,
       title: "Gelişmiş Raporlar",
       desc: "Satış, alış, kâr-zarar ve stok değer raporlarını anında alın. Dönemsel karşılaştırmalarla işletmenizin nabzını tutun.",
       bg: "#F5F3FF", border: "#C4B5FD",
+    },
+    {
+      icon: <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#0EA5E9" strokeWidth="2"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>,
+      title: "Otomatik Yedekleme",
+      desc: "Verileriniz her gece Google Drive hesabınıza yedeklenir. İstediğiniz yedeği geri yükleyebilir, verilerinizin sizde kalmasını sağlarsınız.",
+      bg: "#F0F9FF", border: "#7DD3FC",
     },
   ];
 
@@ -328,11 +341,11 @@ function Features() {
         <Reveal style={{ textAlign: "center", marginBottom: 56 }}>
           <div style={{ display: "inline-flex", alignItems: "center", gap: 6, background: `${INDIGO}12`, borderRadius: 20, padding: "5px 16px", marginBottom: 16 }}>
             <BoxIcon size={14} color={INDIGO} />
-            <span style={{ fontSize: 12, fontWeight: 700, color: INDIGO, letterSpacing: "0.5px" }}>ÖZELLİKLER</span>
+            <span style={{ fontSize: 12, fontWeight: 700, color: INDIGO, letterSpacing: "0.5px" }}>ERP MODÜLLERİ</span>
           </div>
-          <h2 style={{ fontSize: 36, fontWeight: 800, color: DARK, marginBottom: 12 }}>İşletmenizin Tüm İhtiyaçları Tek Yerde</h2>
+          <h2 style={{ fontSize: 36, fontWeight: 800, color: DARK, marginBottom: 12 }}>Bir ERP&apos;den Beklediğiniz Her Şey, Tek Panelde</h2>
           <p style={{ fontSize: 16, color: GRAY, maxWidth: 520, margin: "0 auto" }}>
-            Stok, cari, muhasebe ve depo yönetimi tek panelde, tam entegre.
+            Sekiz modül birbirine bağlı çalışır: bir siparişi girdiğinizde stok, cari hesap ve kasa kendiliğinden güncellenir.
           </p>
         </Reveal>
         <div className="stok-2col" style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 24 }}>
@@ -360,8 +373,8 @@ function Features() {
 function HowItWorks() {
   const steps = [
     { n: "1", title: "Kaydolun", desc: "E-posta ve şifrenizle 30 saniyede hesap oluşturun. Kurulum, sunucu veya teknik bilgi gerekmez." },
-    { n: "2", title: "Ürün & Cari Ekleyin", desc: "Ürün listelerinizi ve müşteri/tedarikçi bilgilerinizi Excel'den toplu yükleyin veya tek tek girin." },
-    { n: "3", title: "Satışa Başlayın", desc: "Alış ve satış faturalarınızı girin; stok, cari hesap ve kasa otomatik güncellensin. Tahsilat, ödeme ve giderlerinizi muhasebeye işleyin." },
+    { n: "2", title: "Kartlarınızı Tanımlayın", desc: "Stok kartlarınızı, müşteri ve tedarikçi carilerinizi, depo ve şube adreslerinizi ekleyin." },
+    { n: "3", title: "Sipariş Oluşturun", desc: "Siparişi girin; stok, cari hesap ve kasa otomatik güncellensin. Entegrasyonunuz varsa siparişten e-fatura kesin." },
   ];
   return (
     <section style={{ background: BG, padding: "80px 24px", position: "relative", overflow: "hidden" }}>
@@ -505,55 +518,30 @@ function Pricing() {
 // ── TESTIMONIALS ──────────────────────────────────────────────────────────────
 
 function Testimonials() {
-  const reviews = [
-    {
-      name: "Kemal S.",
-      co: "KS Elektronik, Bursa",
-      text: "3.000 çeşit ürünü eskiden Excel'le yönetiyorduk. StokPanel'e geçince hem stok kayıpları sıfırlandı hem de muhasebecimizin işi kolaylaştı.",
-      stars: 5,
-    },
-    {
-      name: "Fatma Ö.",
-      co: "Öztürk Gıda, İstanbul",
-      text: "Barkod satış özelliği kasada ciddi hız kazandırdı. Günlük kapanış raporu otomatik geliyor, her şey kayıt altında.",
-      stars: 5,
-    },
-    {
-      name: "Hasan A.",
-      co: "AlphaStok Depo, Ankara",
-      text: "Enterprise planıyla 4 depomuzun stoğunu tek panelden görüyoruz. Çoklu kullanıcı desteği olmasa bu işi yapamazdık.",
-      stars: 5,
-    },
+  const sectors = [
+    { t: "Toptan ve Perakende", d: "Çok kalemli sipariş, KDV'li fiyatlandırma, müşteri bakiyesi ve tahsilat takibi." },
+    { t: "Elektronik ve Yedek Parça", d: "Barkod, marka ve raf konumu ile binlerce kalemi hızlı bulun; kritik stokta uyarı alın." },
+    { t: "Gıda ve Market", d: "Minimum stok uyarıları, fire kaydı ve sayım düzeltmeleriyle kayıpları görünür kılın." },
+    { t: "İnşaat ve Yapı Malzemeleri", d: "Birden fazla depo ve şube, depolar arası transfer, tedarikçi cari ve ödeme takibi." },
+    { t: "Tekstil ve Hazır Giyim", d: "Alış faturasıyla stoğa giriş, satış siparişiyle çıkış, stok değeri ve kâr-zarar raporları." },
+    { t: "Hizmet ve Bakım Firmaları", d: "Cari ekstre, gider takibi ve kasa & banka bakiyeleriyle ön muhasebeyi tek yerden yürütün." },
   ];
 
   return (
-    <section style={{ background: BG, padding: "80px 24px", position: "relative", overflow: "hidden" }}>
+    <section id="sektorler" style={{ background: BG, padding: "80px 24px", position: "relative", overflow: "hidden" }}>
       <DotGridBg color={INDIGO} opacity={0.05} />
       <div style={{ maxWidth: 1200, margin: "0 auto", position: "relative", zIndex: 1 }}>
         <Reveal style={{ textAlign: "center", marginBottom: 48 }}>
-          <h2 style={{ fontSize: 36, fontWeight: 800, color: DARK, marginBottom: 12 }}>İşletme Sahipleri Anlatıyor</h2>
-          <p style={{ fontSize: 16, color: GRAY }}>1.000+ işletmenin güvendiği sistem.</p>
+          <h2 style={{ fontSize: 36, fontWeight: 800, color: DARK, marginBottom: 12 }}>Hangi Sektörde Olursanız Olun</h2>
+          <p style={{ fontSize: 16, color: GRAY }}>Aynı sağlam temel, işinize göre kullanım.</p>
         </Reveal>
         <div className="stok-3col" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 24 }}>
-          {reviews.map((r, ri) => (
-            <Reveal key={r.name} delay={ri * 140}>
-            <div className="sp-card" style={{ background: WHITE, borderRadius: 16, padding: 28, boxShadow: "0 2px 12px rgba(0,0,0,0.06)", height: "100%" }}>
-              <div style={{ display: "flex", gap: 2, marginBottom: 16 }}>
-                {Array.from({ length: r.stars }).map((_, i) => (
-                  <svg key={i} width="16" height="16" viewBox="0 0 24 24" fill="#FBBF24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
-                ))}
+          {sectors.map((r, ri) => (
+            <Reveal key={r.t} delay={ri * 100}>
+              <div className="sp-card" style={{ background: WHITE, borderRadius: 16, padding: 28, boxShadow: "0 2px 12px rgba(0,0,0,0.06)", height: "100%", borderTop: `3px solid ${INDIGO}` }}>
+                <h3 style={{ fontSize: 17, fontWeight: 700, color: DARK, marginBottom: 8 }}>{r.t}</h3>
+                <p style={{ fontSize: 14, color: GRAY, lineHeight: 1.65, margin: 0 }}>{r.d}</p>
               </div>
-              <p style={{ fontSize: 15, color: GRAY, lineHeight: 1.7, marginBottom: 20, fontStyle: "italic" }}>&ldquo;{r.text}&rdquo;</p>
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <div style={{ width: 40, height: 40, borderRadius: "50%", background: `${INDIGO}15`, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                  <BoxIcon size={18} color={INDIGO} />
-                </div>
-                <div>
-                  <div style={{ fontSize: 14, fontWeight: 700, color: DARK }}>{r.name}</div>
-                  <div style={{ fontSize: 12, color: "#9CA3AF" }}>{r.co}</div>
-                </div>
-              </div>
-            </div>
             </Reveal>
           ))}
         </div>
@@ -567,11 +555,11 @@ function Testimonials() {
 function FAQ() {
   const [open, setOpen] = useState<number | null>(null);
   const items = [
-    { q: "StokPanel nedir?", a: "StokPanel, her ölçekteki işletme için geliştirilmiş bulut tabanlı stok, cari ve muhasebe yönetim yazılımıdır. Ürün ve depo takibinden alış/satış faturalarına, cari hesaplardan tahsilat, ödeme ve gider yönetimine kadar tüm operasyonlarınızı tek panelden yürütebilirsiniz." },
+    { q: "StokPanel nedir?", a: "StokPanel, işletmeler için geliştirilmiş bulut tabanlı bir ERP yazılımıdır. Stok kartı, depo ve şube, satış siparişi ve alış faturası, cari hesap, tahsilat, ödeme, gider ve kasa & banka yönetimini tek panelde birleştirir; siparişten e-fatura kesebilirsiniz." },
     { q: "14 günlük deneme nasıl çalışır?", a: "Kayıt olduğunuzda 14 günlük deneme hemen başlar. Kredi kartı girmenize gerek yoktur. Deneme süresince seçtiğiniz plana göre tüm özelliklere erişirsiniz." },
-    { q: "Mevcut ürün ve müşteri verilerimi nasıl aktarabilirim?", a: "Excel veya CSV formatındaki ürün, müşteri ve tedarikçi listelerinizi sisteme toplu olarak yükleyebilirsiniz. Teknik destek ekibimiz aktarım sürecinde ücretsiz yardımcı olur." },
-    { q: "Birden fazla kullanıcı ve şube kullanılabilir mi?", a: "Pro plan tek kullanıcı içerir. Çoklu kullanıcı ve çoklu şube desteği için Enterprise plana geçebilirsiniz; kullanıcı ve şube sayısı sınırsızdır." },
-    { q: "Muhasebe özelliği var mı, ERP entegrasyonu mümkün mü?", a: "Evet. StokPanel'in içinde cari hesaplar, tahsilat, ödeme, gider, kasa & banka ve KDV hesaplı alış/satış faturaları dahildir; cari ekstreyi PDF veya Excel olarak alabilirsiniz. Harici muhasebe/ERP programlarıyla entegrasyon için Enterprise planda özel geliştirme seçeneği sunulmaktadır." },
+    { q: "Mevcut ürün ve müşteri verilerimi nasıl taşırım?", a: "Şu an ürün ve cariler panelden tek tek eklenir. Çok sayıda kaydınız varsa listenizi WhatsApp destek hattımızdan bize iletin, taşıma için birlikte yol haritası çıkaralım." },
+    { q: "Birden fazla kullanıcı ve şube kullanılabilir mi?", a: "Şube adreslerinizi ve depolarınızı panelden tanımlayıp depoları şubelere bağlayabilirsiniz. Pro plan tek kullanıcı içerir; çoklu kullanıcı için Enterprise plana geçebilirsiniz." },
+    { q: "Muhasebe ve e-fatura özelliği var mı?", a: "Evet. StokPanel'in içinde cari hesaplar, tahsilat, ödeme, gider, kasa & banka ve KDV hesaplı alış/satış faturaları dahildir; cari ekstreyi PDF veya Excel olarak alabilirsiniz. E-fatura için entegrasyon adresinizi Ayarlar bölümünden tanımlarsınız; sonrasında siparişe göre tek tıkla e-fatura kesilir. Harici muhasebe programlarıyla entegrasyon için Enterprise planda özel geliştirme seçeneği sunulmaktadır." },
     { q: "Aboneliğimi istediğim zaman iptal edebilir miyim?", a: "Evet. Aylık planlarda bir sonraki fatura dönemi başlamadan iptal etmeniz yeterlidir. Kalan süre için ücret iadesi yapılmaz; ancak iptal tarihine kadar sistemi kullanmaya devam edersiniz." },
   ];
 
@@ -616,10 +604,10 @@ function CTABanner() {
       <Reveal className="stok-cta-grid" style={{ maxWidth: 1100, margin: "0 auto", position: "relative", zIndex: 1, display: "grid", gridTemplateColumns: "1fr auto", alignItems: "center", gap: 48 }}>
         <div>
           <h2 style={{ fontSize: 36, fontWeight: 900, color: WHITE, marginBottom: 12, lineHeight: 1.2 }}>
-            Stoğunuzu Bugün Dijitalleştirin
+            İşletmenizi Tek ERP&apos;de Toplayın
           </h2>
           <p style={{ fontSize: 16, color: "rgba(255,255,255,0.72)", marginBottom: 28, maxWidth: 480 }}>
-            14 gün ücretsiz, kurulum yok, kredi kartı gerekmez. Dakikalar içinde ilk ürününüzü girin.
+            14 gün ücretsiz, kurulum yok, kredi kartı gerekmez. Dakikalar içinde ilk stok kartınızı ve ilk siparişinizi oluşturun.
           </p>
           <Link href="/login" className="sp-btn sp-btn-glow" style={{
             display: "inline-flex", alignItems: "center", gap: 10,
