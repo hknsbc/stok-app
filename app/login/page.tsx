@@ -439,7 +439,7 @@ export default function Login() {
         </div>
 
         <h2 className="sp-enter" style={{ animationDelay: "0.25s", fontSize: 26, fontWeight: 800, color: "white", lineHeight: 1.3, marginBottom: 10 }}>
-          Stok, Satış, Cari ve<br />Muhasebe Tek ERP'de<br />
+          Stok, Satış, Cari ve<br />Muhasebe Tek ERP&apos;de<br />
           <span className="sp-gradient-text" style={{ backgroundImage: "linear-gradient(100deg, #A5B4FC, #C4B5FD, #67E8F9, #A5B4FC)" }}>Kontrol Sizde</span>
         </h2>
         <p className="sp-enter" style={{ animationDelay: "0.4s", fontSize: 14, color: "rgba(255,255,255,0.65)", maxWidth: 300, margin: "0 auto 32px", lineHeight: 1.6 }}>

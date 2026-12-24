@@ -2,6 +2,6 @@
   "buildCommand": "next build",
   "outputDirectory": ".next",
   "crons": [
-    { "path": "/api/cron/backup", "schedule": "0 21 * * *" }
+    { "path": "/api/cron/backup", "schedule": "0 21-23,0-3 * * *" }
   ]
 }
